@@ -443,7 +443,10 @@
     if (realWildcard.length === 0) return current;
     // Once both Wild Cards are decided the list moves on to Round One, even
     // if it is still projected because no Round One match is published yet.
-    var wildcardOpen = realWildcard.some(function (s) { return !s.winner; });
+    // A seeded pairing whose match isn't published yet counts as open too.
+    var wildcardOpen = wildcardSlots.some(function (slot) {
+      return slot.teams[0] != null && slot.teams[1] != null && !slot.winner;
+    });
     if (wildcardOpen) {
       return { round: 0, projected: false, slots: wildcardSlots };
     }

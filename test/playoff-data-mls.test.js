@@ -269,3 +269,15 @@ test('MLS view: finished Wild Cards hand over to Projected Round One before its 
   assert.deepEqual(Array.from(view.bracket.sides.east[1][0].teams), ['PHI', 'CHI']);
   assert.deepEqual(Array.from(view.bracket.sides.west[1][0].teams), ['SD', 'COL']);
 });
+
+test('MLS view: the Wild Card stays current while the other conference\'s match is unpublished', () => {
+  const data = Mls.buildMlsPlayoffs(
+    Mls.seedsFromStandings(standingsPayload()),
+    [Mls.matchFromEvent(match('2026-10-29T00:00:00Z', 'CHI', 'MIA', { hs: 2, as: 0 }))],
+    2026
+  );
+  const view = Lib.buildPlayoffView('mls', data);
+  assert.equal(view.currentRound, 0);
+  assert.equal(view.heading, 'Wild Card');
+  assert.deepEqual(view.seriesList.map((slot) => slot.teams.join('-')), ['RSL-COL', 'CHI-MIA']);
+});
