@@ -61,6 +61,12 @@ test('_fetchLeagueGames routes each *_playoffs league to its own fetcher', async
   const nbaPayload = helper.sent[helper.sent.length - 1].payload;
   assert.equal(nbaPayload.league, 'nba_playoffs');
   assert.ok(nbaPayload.errorMessage);
+
+  currentFetchImpl = async () => { throw new Error('espn down'); };
+  await helper._fetchLeagueGames('mls_playoffs');
+  const mlsPayload = helper.sent[helper.sent.length - 1].payload;
+  assert.equal(mlsPayload.league, 'mls_playoffs');
+  assert.ok(mlsPayload.errorMessage);
 });
 
 test('a successful playoff fetch is delivered as extras.playoffs with an empty games array', async () => {

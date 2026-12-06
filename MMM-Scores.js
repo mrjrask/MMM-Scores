@@ -282,7 +282,7 @@
   var EXTENDED_LAYOUT_LEAGUES = { nfl: true, nhl: true, nba: true, worldcup: true, mls: true, olympic_mhockey: true, olympic_whockey: true };
 
   var SUPPORTED_LEAGUES = ["mlb", "wbc", "nhl", "nfl", "nba", "worldcup", "mls", "olympic_mhockey", "olympic_whockey"];
-  var PLAYOFF_LEAGUES = ["mlb_playoffs", "nhl_playoffs", "nba_playoffs"];
+  var PLAYOFF_LEAGUES = ["mlb_playoffs", "nhl_playoffs", "nba_playoffs", "mls_playoffs"];
   var ALL_LEAGUE_TOKENS = SUPPORTED_LEAGUES.concat(PLAYOFF_LEAGUES);
   var SCHEDULE_HEADER_NAMES = {
     mlb: "MLB", wbc: "WBC", nhl: "NHL", nfl: "NFL", nba: "NBA", worldcup: "World Cup", mls: "MLS",
@@ -348,6 +348,7 @@
       if (league === "mlb_playoffs") return "MLB Playoffs";
       if (league === "nhl_playoffs") return "NHL Playoffs";
       if (league === "nba_playoffs") return "NBA Playoffs";
+      if (league === "mls_playoffs") return "MLS Cup Playoffs";
       return "Scoreboard";
     },
 
@@ -3069,8 +3070,14 @@
       return String(league || "").replace(/_playoffs$/, "");
     },
 
+    _mlsLogoPath: function (abbr) {
+      var mlsAbbr = String(abbr || "").trim().toUpperCase();
+      return "images/mls/" + (MLS_LOGO_FILE_ALIASES[mlsAbbr] || mlsAbbr) + ".png";
+    },
+
     _playoffLogoUrl: function (sport, code) {
       if (!code) return null;
+      if (sport === "mls") return this.file(this._mlsLogoPath(code));
       var folder = (sport === "nhl" || sport === "nba") ? sport : "mlb";
       return this.file("images/" + folder + "/" + String(code).toUpperCase() + ".png");
     },
@@ -3521,8 +3528,7 @@
       } else if (league === "olympic_mhockey") {
         path = "images/oly/" + String(abbr || "").toUpperCase() + ".png";
       } else if (league === "mls") {
-        var mlsAbbr = String(abbr || "").trim().toUpperCase();
-        path = "images/mls/" + (MLS_LOGO_FILE_ALIASES[mlsAbbr] || mlsAbbr) + ".png";
+        path = this._mlsLogoPath(abbr);
       } else if (league === "worldcup") {
         path = "images/oly/" + String(abbr || "").toUpperCase() + ".png";
       } else if (league === "olympic_whockey") {

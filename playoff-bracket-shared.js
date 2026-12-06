@@ -1,7 +1,7 @@
 /* playoff-bracket-shared.js
  *
  * Pure, DOM-free logic shared between node_helper.js (server side) and
- * MMM-Scores.js (browser side) for the MLB/NHL/NBA playoff bracket screens.
+ * MMM-Scores.js (browser side) for the MLB/NHL/NBA/MLS playoff bracket screens.
  *
  * Responsibilities:
  *  - Turn a league's normalized postseason feed (see the playoff screens spec,
@@ -48,12 +48,24 @@
     3: "Conference Finals",
     4: "NBA Finals"
   };
+  // MLS: Round One is best of 3, every other round (and the Wild Card,
+  // round 0, which is listed but has no bracket column) is a single match.
+  var MLS_ROUND_NAMES = {
+    0: "Wild Card",
+    1: "Round One",
+    2: "Conference Semifinals",
+    3: "Conference Final",
+    4: "MLS Cup"
+  };
+  var MLS_ROUND_BEST_OF = { 0: 1, 1: 3, 2: 1, 3: 1, 4: 1 };
   var ROUND16_COLUMN_LABELS = {
     nhl: { 1: "R1", 2: "R2", 3: "CF", 4: "SCF" },
-    nba: { 1: "R1", 2: "R2", 3: "CF", 4: "Finals" }
+    nba: { 1: "R1", 2: "R2", 3: "CF", 4: "Finals" },
+    mls: { 1: "R1", 2: "SF", 3: "CF", 4: "Cup" }
   };
 
   function roundNamesFor(sport) {
+    if (sport === "mls") return MLS_ROUND_NAMES;
     return sport === "nba" ? NBA_ROUND_NAMES : NHL_ROUND_NAMES;
   }
 
@@ -92,7 +104,8 @@
     }
 
     var winsMap = series.wins || {};
-    slot.wins = [
+    // A scheduled single match (MLS) has no score to show until kickoff.
+    slot.wins = series.not_started ? [null, null] : [
       typeof winsMap[top] === "number" ? winsMap[top] : 0,
       typeof winsMap[bottom] === "number" ? winsMap[bottom] : 0
     ];
@@ -405,8 +418,34 @@
   function roundHeading(sport, round, projected, bestOfOverride) {
     var name = sport === "mlb" ? MLB_ROUND_NAMES[round] : roundNamesFor(sport)[round];
     if (projected) return "Projected " + name;
-    var bestOf = bestOfOverride || (sport === "mlb" ? MLB_ROUND_BEST_OF_DEFAULT[round] : 7);
+    var bestOf = bestOfOverride || (sport === "mlb" ? MLB_ROUND_BEST_OF_DEFAULT[round] : sport === "mls" ? MLS_ROUND_BEST_OF[round] : 7);
+    if (bestOf === 1) return name;
     return name + " · Best of " + bestOf;
+  }
+
+  // MLS Wild Card slots (one per conference, West first). They have no
+  // bracket column; the winner shows up in the 1 seed's Round One slot.
+  function mlsWildcardSlots(data) {
+    var list = (data && Array.isArray(data.wildcard)) ? data.wildcard : [];
+    var ordered = list.slice().sort(function (a, b) {
+      return (a.conference === "west" ? 0 : 1) - (b.conference === "west" ? 0 : 1);
+    });
+    return ordered.map(function (s) {
+      var slot = emptySlot();
+      applySeriesToSlot(slot, s, null, false);
+      return slot;
+    });
+  }
+
+  function pickCurrentRoundMls(bracket, wildcardSlots) {
+    var current = pickCurrentRound16(bracket);
+    var realWildcard = realSeriesIn(wildcardSlots);
+    if (realWildcard.length === 0) return current;
+    var wildcardOpen = realWildcard.some(function (s) { return !s.winner; });
+    if (wildcardOpen || current.projected) {
+      return { round: 0, projected: false, slots: wildcardSlots };
+    }
+    return current;
   }
 
   // Public entry point: build the bracket + pick the current round + build
@@ -421,6 +460,13 @@
       bestOf = current.slots.reduce(function (acc, s) {
         return (s.series && s.series.best_of) ? s.series.best_of : acc;
       }, MLB_ROUND_BEST_OF_DEFAULT[current.round]);
+    } else if (sport === "mls") {
+      bracket = buildBracket16(data, sport);
+      var wildcardSlots = mlsWildcardSlots(data);
+      bracket.wildcard = wildcardSlots;
+      current = pickCurrentRoundMls(bracket, wildcardSlots);
+      list = current.round === 0 ? wildcardSlots : seriesListFor16(bracket, current.round);
+      bestOf = MLS_ROUND_BEST_OF[current.round];
     } else {
       bracket = buildBracket16(data, sport);
       current = pickCurrentRound16(bracket);
@@ -514,11 +560,23 @@
       return { text: "Projected", cls: "dim" };
     }
 
+    var singleMatch = series.best_of === 1;
+
     if (series.winner) {
       var loser = series.teams.filter(function (t) { return t !== series.winner; })[0];
       var winWins = (series.wins || {})[series.winner] || 0;
       var loseWins = loser != null ? ((series.wins || {})[loser] || 0) : 0;
-      return { text: teamName(names, series.winner) + " win " + winWins + "-" + loseWins, cls: "win" };
+      var winText = teamName(names, series.winner) + " win " + winWins + "-" + loseWins;
+      // Single-match rounds carry goals in `wins`; a shootout adds the PK tally.
+      var pk = series.pk;
+      if (pk && pk[series.winner] != null && loser != null && pk[loser] != null) {
+        winText += " (" + pk[series.winner] + "-" + pk[loser] + " PK)";
+      }
+      return { text: winText, cls: "win" };
+    }
+
+    if (series.live && singleMatch) {
+      return { text: "LIVE", cls: "live" };
     }
 
     if (series.live) {
@@ -531,6 +589,10 @@
       var when = formatGameWhen(series.next_start, timeZone, !!series.next_time_tbd);
       var text = series.next_game != null ? ("Game " + series.next_game + " · " + when) : when;
       return { text: text, cls: "normal" };
+    }
+
+    if (singleMatch) {
+      return { text: "Date TBD", cls: "normal" };
     }
 
     var teams = series.teams || [];
@@ -606,6 +668,8 @@
     ROUND16_ORDER: ROUND16_ORDER,
     NHL_ROUND_NAMES: NHL_ROUND_NAMES,
     NBA_ROUND_NAMES: NBA_ROUND_NAMES,
+    MLS_ROUND_NAMES: MLS_ROUND_NAMES,
+    MLS_ROUND_BEST_OF: MLS_ROUND_BEST_OF,
     ROUND16_COLUMN_LABELS: ROUND16_COLUMN_LABELS,
     roundHeading: roundHeading,
 

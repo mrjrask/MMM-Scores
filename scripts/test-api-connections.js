@@ -115,6 +115,10 @@ async function main() {
       url: `https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=${dateCompact}`
     },
     {
+      name: "MLS ESPN standings (playoff seeds)",
+      url: "https://site.api.espn.com/apis/v2/sports/soccer/usa.1/standings"
+    },
+    {
       name: "Olympic men's hockey ESPN scoreboard",
       url: `https://site.api.espn.com/apis/site/v2/sports/hockey/mens-olympics/scoreboard?dates=${dateCompact}`
     },
