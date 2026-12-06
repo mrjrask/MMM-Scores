@@ -305,6 +305,7 @@ module.exports = NodeHelper.create({
     if (league === "nfl") return this._fetchNflGames();
     if (league === "nba") return this._fetchNbaGames();
     if (league === "worldcup") return this._fetchWorldCupGames();
+    if (league === "mls") return this._fetchMlsGames();
     if (league === "mlb_playoffs") return this._fetchMlbPlayoffs();
     if (league === "nhl_playoffs") return this._fetchNhlPlayoffsScreen();
     if (league === "nba_playoffs") return this._fetchNbaPlayoffsScreen();
@@ -2159,6 +2160,56 @@ module.exports = NodeHelper.create({
     } catch (e) {
       console.error("🚨 World Cup fetchGames failed:", e);
       this._notifyGamesWithFallback("worldcup", [], { errorMessage: e.message });
+    }
+  },
+
+  _espnEventDate(event) {
+    return this._firstDate(
+      event && event.date,
+      event && event.startDate,
+      event && event.startTimeUTC,
+      event && event.competitions && event.competitions[0] && (event.competitions[0].date || event.competitions[0].startDate || event.competitions[0].startTimeUTC)
+    );
+  },
+
+  _sortEspnEventsByDate(events) {
+    return (Array.isArray(events) ? events.slice() : []).sort((a, b) => {
+      const dateA = this._espnEventDate(a);
+      const dateB = this._espnEventDate(b);
+      if (dateA && dateB) return dateA - dateB;
+      if (dateA) return -1;
+      if (dateB) return 1;
+      return 0;
+    });
+  },
+
+  async _fetchMlsGames() {
+    const baseUrl = "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard";
+    try {
+      const context = this._getScoreboardDateContext();
+      const { dateIso, dateCompact } = context;
+      const url = `${baseUrl}?dates=${dateCompact}`;
+      const json = await this._fetchJson(url, {}, url);
+      const events = this._sortEspnEventsByDate(this._collectEspnScoreboardEvents(json));
+
+      let scheduleGames = [];
+      if (context.beforeUpdateCutoff) {
+        const scheduleUrl = `${baseUrl}?dates=${context.todayCompact}`;
+        try {
+          scheduleGames = this._sortEspnEventsByDate(
+            this._collectEspnScoreboardEvents(await this._fetchJson(scheduleUrl, {}, scheduleUrl))
+          );
+        } catch (scheduleError) {
+          console.warn(`⚠️ MLS schedule fetch failed for ${context.todayIso}:`, scheduleError.message || scheduleError);
+        }
+      }
+
+      const displayEvents = context.beforeUpdateCutoff ? this._finalGamesOnly(events) : events;
+      console.log(`⚽ Sending ${displayEvents.length} MLS games for ${dateIso} to front-end.`);
+      this._notifyGames("mls", displayEvents, { scheduleGames, showingPreviousFinals: context.beforeUpdateCutoff });
+    } catch (e) {
+      console.error("🚨 MLS fetchGames failed:", e);
+      this._notifyGamesWithFallback("mls", [], { errorMessage: e.message });
     }
   },
 

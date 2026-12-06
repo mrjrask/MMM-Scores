@@ -4,7 +4,7 @@
 }(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var SUPPORTED_LEAGUES = ["mlb", "wbc", "nhl", "nfl", "nba", "worldcup", "olympic_mhockey", "olympic_whockey"];
+  var SUPPORTED_LEAGUES = ["mlb", "wbc", "nhl", "nfl", "nba", "worldcup", "mls", "olympic_mhockey", "olympic_whockey"];
 
   // Playoff bracket screens are opt-in: they are valid league tokens (so they can be
   // listed explicitly in `league`/`leagues`), but are intentionally excluded from the

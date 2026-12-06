@@ -106,6 +106,15 @@
     "venezuela": "VEN"
   };
 
+  // Maps ESPN (and other common) MLS abbreviations to the file names in images/mls/.
+  var MLS_LOGO_FILE_ALIASES = {
+    NY: "RBNY", NYRB: "RBNY", RBNY: "RBNY",
+    AUS: "ATX", LAG: "LA", NER: "NE", MON: "MTL", CFM: "MTL",
+    SDFC: "SD", NSC: "NSH", KC: "SKC", SLC: "RSL", MNUFC: "MIN",
+    CHA: "CLT", CLB: "CLB", CMB: "CLB", DCU: "DC", SJE: "SJ",
+    SEA: "SEA", STL: "STL", VAN: "VAN", TOR: "TOR"
+  };
+
   var MLB_LOGO_FILE_ALIASES = {
     "AUS": "Australia",
     "BRA": "Brazil",
@@ -270,13 +279,13 @@
     gamesPerColumn: ["scoreboardRows", "rowsPerColumn"]
   };
 
-  var EXTENDED_LAYOUT_LEAGUES = { nfl: true, nhl: true, nba: true, worldcup: true, olympic_mhockey: true, olympic_whockey: true };
+  var EXTENDED_LAYOUT_LEAGUES = { nfl: true, nhl: true, nba: true, worldcup: true, mls: true, olympic_mhockey: true, olympic_whockey: true };
 
-  var SUPPORTED_LEAGUES = ["mlb", "wbc", "nhl", "nfl", "nba", "worldcup", "olympic_mhockey", "olympic_whockey"];
+  var SUPPORTED_LEAGUES = ["mlb", "wbc", "nhl", "nfl", "nba", "worldcup", "mls", "olympic_mhockey", "olympic_whockey"];
   var PLAYOFF_LEAGUES = ["mlb_playoffs", "nhl_playoffs", "nba_playoffs"];
   var ALL_LEAGUE_TOKENS = SUPPORTED_LEAGUES.concat(PLAYOFF_LEAGUES);
   var SCHEDULE_HEADER_NAMES = {
-    mlb: "MLB", wbc: "WBC", nhl: "NHL", nfl: "NFL", nba: "NBA", worldcup: "World Cup",
+    mlb: "MLB", wbc: "WBC", nhl: "NHL", nfl: "NFL", nba: "NBA", worldcup: "World Cup", mls: "MLS",
     olympic_mhockey: "Men's Olympic Hockey", olympic_whockey: "Women's Olympic Hockey"
   };
   var MLB_MAX_GAMES_PER_PAGE = 8;
@@ -297,6 +306,7 @@
       highlightedTeams_nfl:             [],
       highlightedTeams_nba:             [],
       highlightedTeams_worldcup:        [],
+      highlightedTeams_mls:             [],
       highlightedTeams_olympic_mhockey: [],
       highlightedTeams_olympic_whockey: [],
       highlightedTeams_oly_mhockey:     [],
@@ -332,6 +342,7 @@
       if (league === "nfl") return "NFL Scoreboard";
       if (league === "nba") return "NBA Scoreboard";
       if (league === "worldcup") return "World Cup Scoreboard";
+      if (league === "mls") return "MLS Scoreboard";
       if (league === "olympic_mhockey") return "Men's Olympic Hockey Scoreboard";
       if (league === "olympic_whockey") return "Women's Olympic Hockey Scoreboard";
       if (league === "mlb_playoffs") return "MLB Playoffs";
@@ -705,6 +716,7 @@
       if (league === "nfl") return this.config.highlightedTeams_nfl;
       if (league === "nba") return this.config.highlightedTeams_nba;
       if (league === "worldcup") return this.config.highlightedTeams_worldcup;
+      if (league === "mls") return this.config.highlightedTeams_mls;
       if (league === "olympic_mhockey") {
         return this._pickFirstHighlightConfig([
           this.config.highlightedTeams_olympic_mhockey,
@@ -1216,6 +1228,10 @@
     },
 
 
+    _isSoccerLeague: function (league) {
+      return league === "worldcup" || league === "mls";
+    },
+
     _formatSoccerClockString: function (clock) {
       if (clock == null) return "";
 
@@ -1692,7 +1708,7 @@
       if (league === "nhl") return this._createNhlGameCard(game);
       if (league === "nfl") return game && game.nflByeCell ? this._createNflByeCard(game) : this._createNflGameCard(game);
       if (league === "nba") return this._createNbaGameCard(game);
-      if (league === "olympic_mhockey" || league === "olympic_whockey" || league === "worldcup") return this._createNhlGameCard(game, league);
+      if (league === "olympic_mhockey" || league === "olympic_whockey" || league === "worldcup" || league === "mls") return this._createNhlGameCard(game, league);
       return this._createMlbGameCard(game);
     },
 
@@ -2109,11 +2125,11 @@
       } else if (isPreview) {
         var competitionDate = game && game.competitions && game.competitions[0] && game.competitions[0].date;
         var startDate = game && (game.gameDate || game.startTimeUTC || game.date || competitionDate);
-        statusText = league === "worldcup" ? this._formatWorldCupStartTime(startDate) : this._formatStartTime(startDate);
+        statusText = this._isSoccerLeague(league) ? this._formatWorldCupStartTime(startDate) : this._formatStartTime(startDate);
       } else if (isFinal) {
         statusText = detailed || "Final";
       } else if (isLive) {
-        if (league === "worldcup") {
+        if (this._isSoccerLeague(league)) {
           statusText = this._formatSoccerLiveStatus(game, competition, ls, detailed);
         } else {
           var period = ls.currentPeriodOrdinal || (ls.currentPeriod ? (ls.currentPeriod + "") : "");
@@ -2216,7 +2232,7 @@
         }
 
         var goals = this._firstNumber(entry.score, entry.goals, entry.team && entry.team.score);
-        var shootoutScore = (league === "worldcup") ? this._extractSoccerShootoutScore(entry) : null;
+        var shootoutScore = this._isSoccerLeague(league) ? this._extractSoccerShootoutScore(entry) : null;
         var metrics = [
           {
             value: goals,
@@ -2236,7 +2252,7 @@
         });
       }
 
-      if (!showVals && league !== "worldcup" && this._rowsContainValues(rows)) showVals = true;
+      if (!showVals && !this._isSoccerLeague(league) && this._rowsContainValues(rows)) showVals = true;
 
       return this._createScoreboardCard({
         league: league,
@@ -2941,6 +2957,8 @@
           || team.triCode
           || team.shortName
           || name;
+      } else if (league === "mls") {
+        abbr = team.abbreviation || team.teamAbbreviation || team.triCode || team.shortDisplayName || name;
       } else if (league === "nfl") {
         abbr = team.abbreviation || team.teamAbbreviation || team.shortDisplayName || team.nickname || name;
       } else if (league === "nba") {
@@ -3502,6 +3520,9 @@
         path = "images/nhl/" + String(abbr || "").toUpperCase() + ".png";
       } else if (league === "olympic_mhockey") {
         path = "images/oly/" + String(abbr || "").toUpperCase() + ".png";
+      } else if (league === "mls") {
+        var mlsAbbr = String(abbr || "").trim().toUpperCase();
+        path = "images/mls/" + (MLS_LOGO_FILE_ALIASES[mlsAbbr] || mlsAbbr) + ".png";
       } else if (league === "worldcup") {
         path = "images/oly/" + String(abbr || "").toUpperCase() + ".png";
       } else if (league === "olympic_whockey") {
