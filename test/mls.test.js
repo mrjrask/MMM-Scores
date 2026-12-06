@@ -132,14 +132,14 @@ test('MLS header, highlights, and logo path', () => {
   assert.equal(inst.getLogoUrl('lafc'), '/modules/MMM-Scores/images/mls/LAFC.png');
 });
 
-test('MLS live card uses soccer clock and falls back to the feed crest when no local logo exists', () => {
+test('MLS live card uses soccer clock and bundled logos', () => {
   const inst = createFrontend();
   const game = mlsEvent(
     'live',
     '2026-12-05T18:00:00Z',
     'in',
     competitor('away', 'CHI', 1),
-    competitor('home', 'MIA', 0),
+    competitor('home', 'NY', 0),
     { period: 2, displayClock: "57'" }
   );
 
@@ -152,18 +152,23 @@ test('MLS live card uses soccer clock and falls back to the feed crest when no l
     .join(' ');
   assert.match(text, /2H 57'/);
   assert.match(text, /CHI/);
-  assert.match(text, /MIA/);
+  assert.match(text, /NY/);
 
   const logos = dom.findAll(card, (n) => n.className && /scoreboard-team-logo/.test(n.className));
   assert.equal(logos.length, 2);
   assert.equal(logos[0].src, '/modules/MMM-Scores/images/mls/CHI.png');
+  assert.equal(logos[1].src, '/modules/MMM-Scores/images/mls/RBNY.png');
+});
 
-  logos[0].onerror();
-  assert.equal(logos[0].src, 'https://a.espncdn.com/i/teamlogos/soccer/500/CHI.png');
-  assert.ok(!logos[0].classList.contains('logo-missing'));
-
-  logos[0].onerror();
-  assert.ok(logos[0].classList.contains('logo-missing'));
+test('every MLS logo alias points at a file in images/mls', () => {
+  const inst = createFrontend();
+  const files = new Set(fs.readdirSync(path.join(__dirname, '..', 'images', 'mls')));
+  const espnAbbrs = ['ATL', 'ATX', 'CHI', 'CIN', 'CLB', 'CLT', 'COL', 'DAL', 'DC', 'HOU', 'LA', 'LAFC', 'MIA', 'MIN',
+    'MTL', 'NE', 'NSH', 'NY', 'NYC', 'ORL', 'PHI', 'POR', 'RSL', 'SD', 'SEA', 'SJ', 'SKC', 'STL', 'TOR', 'VAN'];
+  for (const abbr of espnAbbrs.concat(['NYRB', 'LAG', 'AUS', 'MON', 'NER', 'KC', 'SLC', 'DCU'])) {
+    const file = inst.getLogoUrl(abbr).split('/').pop();
+    assert.ok(files.has(file), `${abbr} -> ${file} missing`);
+  }
 });
 
 test('MLS final card shows shootout superscripts', () => {

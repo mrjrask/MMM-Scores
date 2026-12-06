@@ -209,12 +209,12 @@ MMM-Scores/
    │  └─ kc.png  (lowercase filenames)
    ├─ nba/
    │  └─ ATL.png (etc.)
-   ├─ mls/       (optional)
-   │  └─ CHI.png (uppercase ESPN abbreviation)
+   ├─ mls/
+   │  └─ CHI.png (etc.)
    └─ oly/
       └─ USA.png (Olympic/World Cup country flags, uppercase country code)
 ```
-- **Logos**: Place transparent PNG logos named with the abbreviations used in-game data (`CUBS.png`, `NYR.png`, `kc.png`, `CHI.png`, etc.). The module falls back to text when a logo is missing. Olympic men's/women's hockey and World Cup soccer read from `images/oly/<CODE>.png` (for example `CAN.png`, `USA.png`, `SWE.png`). MLS reads from `images/mls/<ABBR>.png` using ESPN's club abbreviations (`CHI`, `LAFC`, `NYC`, ...); no MLS logos are bundled, so when a file is missing the card loads the club crest URL from the ESPN feed instead.
+- **Logos**: Place transparent PNG logos named with the abbreviations used in-game data (`CUBS.png`, `NYR.png`, `kc.png`, `CHI.png`, etc.). The module falls back to text when a logo is missing. Olympic men's/women's hockey and World Cup soccer read from `images/oly/<CODE>.png` (for example `CAN.png`, `USA.png`, `SWE.png`). MLS reads from `images/mls/<ABBR>.png` (`CHI.png`, `LAFC.png`, `RBNY.png`, ...); ESPN's `NY` code for the Red Bulls maps to `RBNY.png`.
 - **Font**: Drop `fonts/TimesSquare-m105.ttf` into `fonts/`. The CSS registers it with `@font-face`.
 - **Styling tweaks**: Override CSS variables in `MMM-Scores.css` or globally (e.g., `css/custom.css`). Useful variables include `--scoreboard-card-width-base`, `--scoreboard-team-font-base`, `--scoreboard-value-font-base`, `--scoreboard-gap-base`, and `--matrix-gap-base`.
 - **Asset diagnostics**: Run `npm run check:assets` after adding logos or fonts. The command verifies required folders/files and warns about case-colliding PNG names that can behave differently across filesystems.

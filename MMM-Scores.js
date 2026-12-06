@@ -106,6 +106,15 @@
     "venezuela": "VEN"
   };
 
+  // Maps ESPN (and other common) MLS abbreviations to the file names in images/mls/.
+  var MLS_LOGO_FILE_ALIASES = {
+    NY: "RBNY", NYRB: "RBNY", RBNY: "RBNY",
+    AUS: "ATX", LAG: "LA", NER: "NE", MON: "MTL", CFM: "MTL",
+    SDFC: "SD", NSC: "NSH", KC: "SKC", SLC: "RSL", MNUFC: "MIN",
+    CHA: "CLT", CLB: "CLB", CMB: "CLB", DCU: "DC", SJE: "SJ",
+    SEA: "SEA", STL: "STL", VAN: "VAN", TOR: "TOR"
+  };
+
   var MLB_LOGO_FILE_ALIASES = {
     "AUS": "Australia",
     "BRA": "Brazil",
@@ -1223,17 +1232,6 @@
       return league === "worldcup" || league === "mls";
     },
 
-    _espnTeamLogoUrl: function (team) {
-      if (!team) return null;
-      if (typeof team.logo === "string" && /^https:\/\//.test(team.logo)) return team.logo;
-      var logos = Array.isArray(team.logos) ? team.logos : [];
-      for (var i = 0; i < logos.length; i++) {
-        var href = logos[i] && logos[i].href;
-        if (typeof href === "string" && /^https:\/\//.test(href)) return href;
-      }
-      return null;
-    },
-
     _formatSoccerClockString: function (clock) {
       if (clock == null) return "";
 
@@ -1797,24 +1795,11 @@
         logo.className = "scoreboard-team-logo";
         if (logoAbbr) {
           logo.src = this.getLogoUrl(logoAbbr);
-        } else if (rowData.logoFallbackUrl) {
-          logo.src = rowData.logoFallbackUrl;
         } else {
           logo.classList.add("logo-missing");
         }
         logo.alt = abbr;
-        logo.onerror = (function (imgEl, fallbackUrl) {
-          var fallbackTried = (imgEl.src === fallbackUrl);
-          return function () {
-            // Leagues without bundled logos (MLS) fall back to the crest URL in the feed.
-            if (fallbackUrl && !fallbackTried) {
-              fallbackTried = true;
-              imgEl.src = fallbackUrl;
-              return;
-            }
-            imgEl.classList.add("logo-missing");
-          };
-        })(logo, rowData.logoFallbackUrl || null);
+        logo.onerror = (function (imgEl) { return function () { imgEl.classList.add("logo-missing"); }; })(logo);
         team.appendChild(logo);
 
         var abbrEl = document.createElement("span");
@@ -2261,7 +2246,6 @@
           type: (i === 0) ? "away" : "home",
           abbr: abbr,
           logoAbbr: abbr,
-          logoFallbackUrl: (league === "mls") ? this._espnTeamLogoUrl(entry.team) : null,
           highlight: highlight,
           isLoser: isLoser,
           metrics: metrics
@@ -3537,7 +3521,8 @@
       } else if (league === "olympic_mhockey") {
         path = "images/oly/" + String(abbr || "").toUpperCase() + ".png";
       } else if (league === "mls") {
-        path = "images/mls/" + String(abbr || "").toUpperCase() + ".png";
+        var mlsAbbr = String(abbr || "").trim().toUpperCase();
+        path = "images/mls/" + (MLS_LOGO_FILE_ALIASES[mlsAbbr] || mlsAbbr) + ".png";
       } else if (league === "worldcup") {
         path = "images/oly/" + String(abbr || "").toUpperCase() + ".png";
       } else if (league === "olympic_whockey") {

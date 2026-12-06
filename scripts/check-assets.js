@@ -9,6 +9,7 @@ const requiredPaths = [
   'images/nhl',
   'images/nfl',
   'images/nba',
+  'images/mls',
   'images/oly'
 ];
 
@@ -31,7 +32,7 @@ for (const rel of requiredAssets) {
   check(fs.existsSync(path.join(ROOT, rel)), `${rel} exists`);
 }
 
-const dirs = ['images/mlb', 'images/nhl', 'images/nfl', 'images/nba', 'images/oly'];
+const dirs = ['images/mlb', 'images/nhl', 'images/nfl', 'images/nba', 'images/mls', 'images/oly'];
 for (const rel of dirs) {
   const dir = path.join(ROOT, rel);
   if (!fs.existsSync(dir)) continue;
