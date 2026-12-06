@@ -441,8 +441,10 @@
     var current = pickCurrentRound16(bracket);
     var realWildcard = realSeriesIn(wildcardSlots);
     if (realWildcard.length === 0) return current;
+    // Once both Wild Cards are decided the list moves on to Round One, even
+    // if it is still projected because no Round One match is published yet.
     var wildcardOpen = realWildcard.some(function (s) { return !s.winner; });
-    if (wildcardOpen || current.projected) {
+    if (wildcardOpen) {
       return { round: 0, projected: false, slots: wildcardSlots };
     }
     return current;

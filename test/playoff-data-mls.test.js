@@ -255,3 +255,17 @@ test('MLS view: a scheduled single match shows no score until kickoff', () => {
   assert.deepEqual(Array.from(view.seriesList[1].wins), [null, null]);
   assert.equal(view.seriesList[1].series.next_start, '2026-10-29T00:00:00Z');
 });
+
+test('MLS view: finished Wild Cards hand over to Projected Round One before its matches are published', () => {
+  const data = Mls.buildMlsPlayoffs(
+    Mls.seedsFromStandings(standingsPayload()),
+    [Mls.matchFromEvent(match('2026-10-29T00:00:00Z', 'CHI', 'MIA', { hs: 2, as: 0 })),
+      Mls.matchFromEvent(match('2026-10-30T02:00:00Z', 'RSL', 'COL', { hs: 0, as: 1 }))],
+    2026
+  );
+  const view = Lib.buildPlayoffView('mls', data);
+  assert.equal(view.currentRound, 1);
+  assert.equal(view.heading, 'Projected Round One');
+  assert.deepEqual(Array.from(view.bracket.sides.east[1][0].teams), ['PHI', 'CHI']);
+  assert.deepEqual(Array.from(view.bracket.sides.west[1][0].teams), ['SD', 'COL']);
+});

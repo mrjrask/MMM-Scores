@@ -324,7 +324,11 @@ module.exports = NodeHelper.create({
   // there's no per-game list to paginate for a bracket screen.
 
   _hasLivePlayoffSeries(data) {
-    return !!(data && Array.isArray(data.series) && data.series.some((s) => s && s.live));
+    if (!data) return false;
+    const isLive = (s) => !!(s && s.live);
+    // MLS keeps its one-match Wild Card round in a separate `wildcard` list.
+    return (Array.isArray(data.series) && data.series.some(isLive))
+      || (Array.isArray(data.wildcard) && data.wildcard.some(isLive));
   },
 
   async _getCachedPlayoffData(league, fetchFn) {
