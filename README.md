@@ -1,6 +1,6 @@
 # MMM-Scores
 
-A MagicMirror² module that cycles through MLB, NHL, NFL, NBA, World Cup soccer, and Olympic Ice Hockey scoreboards. Scores are fetched automatically from public APIs with sensible fallbacks.
+A MagicMirror² module that cycles through MLB, NHL, NFL, NBA, World Cup soccer, MLS, and Olympic Ice Hockey scoreboards. Scores are fetched automatically from public APIs with sensible fallbacks.
 
 ---
 
@@ -22,7 +22,7 @@ A MagicMirror² module that cycles through MLB, NHL, NFL, NBA, World Cup soccer,
 ---
 
 ## Features
-- **Eight-league scoreboards**: MLB (R/H/E linescore), WBC, NHL (goals & shots), NFL (quarter-by-quarter totals plus a "BYE WEEK" cell showing the logos of teams on bye), NBA (quarter/OT breakdown), World Cup soccer (half/extra-time clocks, stoppage time, and shootout indicators), Men's Olympic Hockey, and Women's Olympic Hockey.
+- **Nine-league scoreboards**: MLB (R/H/E linescore), WBC, NHL (goals & shots), NFL (quarter-by-quarter totals plus a "BYE WEEK" cell showing the logos of teams on bye), NBA (quarter/OT breakdown), World Cup soccer (half/extra-time clocks, stoppage time, and shootout indicators), MLS (same soccer clock and shootout handling), Men's Olympic Hockey, and Women's Olympic Hockey.
 - **MLB/NHL/NBA Playoff Bracket screens**: A full postseason bracket (Wild Card/Division Series/LCS/World Series for MLB; First Round through the Finals for NHL/NBA) plus a scrollable current-round series list with live status, next-game times, and series scores. See [Playoff Bracket Screens](#playoff-bracket-screens).
 - **Automatic league rotation**: Show a single league, a custom sequence, or all supported leagues with timed page flips.
 - **Flexible layout**: Control columns, rows, or total games per page per league and scale everything with a single `layoutScale` value.
@@ -61,7 +61,7 @@ Use this script to verify that every external API endpoint used by the helper is
 ```bash
 npm run test:api
 ```
-The command checks MLB, NHL (all fallback feeds), NFL, NBA, World Cup soccer, and both Olympic hockey ESPN endpoints, then exits non-zero if any connection fails.
+The command checks MLB, NHL (all fallback feeds), NFL, NBA, World Cup soccer, MLS, and both Olympic hockey ESPN endpoints, then exits non-zero if any connection fails.
 
 Use this Olympic-focused diagnostics script to check provider reachability and print normalized men's/women's Olympic games for a target date:
 ```bash
@@ -82,12 +82,13 @@ Add this entry to `config/config.js`:
   module: "MMM-Scores",
   position: "middle_center",
   config: {
-    league: "all",                 // "mlb", "nhl", "nfl", "nba", "worldcup", "olympic_mhockey", "olympic_whockey", array, or "all"
+    league: "all",                 // "mlb", "nhl", "nfl", "nba", "worldcup", "mls", "olympic_mhockey", "olympic_whockey", array, or "all"
     updateIntervalScores: 60 * 1000, // helper refresh frequency
     rotateIntervalScores: 15 * 1000, // front-end page flip interval
     layoutScale: 0.95,               // scale everything uniformly
     highlightedTeams_mlb: ["CUBS"],
     highlightedTeams_worldcup: ["USA"],
+    highlightedTeams_mls: ["CHI"],
     highlightedTeams_olympic_mhockey: ["USA"],
     highlightedTeams_oly_whockey: ["CAN"], // short alias also supported
     maxWidth: "720px"
@@ -103,7 +104,7 @@ Every option may be declared globally, as an object keyed by league (`{ mlb: val
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `league` / `leagues` | `string \| string[]` | `"mlb"` | League(s) to display. Accepts `"mlb"`, `"wbc"`, `"nhl"`, `"nfl"`, `"nba"`, `"worldcup"`, `"olympic_mhockey"`, `"olympic_whockey"`, `"mlb_playoffs"`, `"nhl_playoffs"`, `"nba_playoffs"`, or `"all"`. Arrays define the rotation order. The three `*_playoffs` screens are **not** included in `"all"` — add them explicitly (see [Playoff Bracket Screens](#playoff-bracket-screens)). |
+| `league` / `leagues` | `string \| string[]` | `"mlb"` | League(s) to display. Accepts `"mlb"`, `"wbc"`, `"nhl"`, `"nfl"`, `"nba"`, `"worldcup"`, `"mls"`, `"olympic_mhockey"`, `"olympic_whockey"`, `"mlb_playoffs"`, `"nhl_playoffs"`, `"nba_playoffs"`, or `"all"`. Arrays define the rotation order. The three `*_playoffs` screens are **not** included in `"all"` — add them explicitly (see [Playoff Bracket Screens](#playoff-bracket-screens)). |
 | `updateIntervalScores` | `number` | `60000` | Milliseconds between helper fetches. Minimum enforced interval is 10 seconds. |
 | `rotateIntervalScores` | `number` | `15000` | Milliseconds between scoreboard page rotations. |
 | `timeZone` | `string` | `"America/Chicago"` | Time zone used to decide the scoreboard date. Before the configured daily update cutoff (09:30 local for most leagues, 03:00 for Olympic hockey), scoreboards show previous-day final scores and then rotate to a current-day schedule screen; after the cutoff they show the current day's scoreboard. |
@@ -116,17 +117,17 @@ Every option may be declared globally, as an object keyed by league (`{ mlb: val
 | `hideOlympicsAfterEnd` | `boolean` | `true` | Hide Olympic hockey scoreboards after the configured Olympic end date. |
 | `hideOlympicsFrom` | `string` | `"2026-02-24"` | ISO date when Olympic hockey scoreboards are hidden unless seasonal filtering is disabled. |
 | `showProviderStatus` | `boolean` | `false` | Shows a compact source/updated/stale-data line above the scoreboards; stale fallback data is always indicated. |
-| `scoreboardColumns` | `number` | auto | Columns per page. Defaults to 2 for MLB (capped at 2) and 4 for NHL/NFL/NBA/World Cup/Olympic hockey. |
+| `scoreboardColumns` | `number` | auto | Columns per page. Defaults to 2 for MLB (capped at 2) and 4 for NHL/NFL/NBA/World Cup/MLS/Olympic hockey. |
 | `gamesPerColumn` (`scoreboardRows`) | `number` | auto | Games stacked in each column (4 for all leagues unless overridden). |
 | `gamesPerPage` | `number` | derived | Override the total games per page; rows adjust automatically per league. |
 | `layoutScale` | `number` | `1` | Scales the entire module (clamped between 0.6 and 1.4). |
-| `highlightedTeams_mlb` | `string \| string[]` | `[]` | Team abbreviations to highlight. Also available as `_nhl`, `_nfl`, `_nba`, `_worldcup`, `_olympic_mhockey`/`_oly_mhockey`, `_olympic_whockey`/`_oly_whockey`. |
+| `highlightedTeams_mlb` | `string \| string[]` | `[]` | Team abbreviations to highlight. Also available as `_nhl`, `_nfl`, `_nba`, `_worldcup`, `_mls`, `_olympic_mhockey`/`_oly_mhockey`, `_olympic_whockey`/`_oly_whockey`. |
 | `showTitle` | `boolean` | `true` | Toggles the module header (`MLB Scoreboard`, etc.). |
 | `useTimesSquareFont` | `boolean` | `true` | Applies the Times Square font to scoreboard cards. |
 | `maxWidth` | `string \| number` | `"800px"` | Caps the module width and header alignment. Numbers are treated as pixels. |
 
 ### Layout controls
-- **Per-league overrides**: Append the league suffix (`_nhl`, `_nfl`, `_nba`, `_mlb`, `_worldcup`, `_olympic_mhockey`, `_olympic_whockey`) to `scoreboardColumns`, `gamesPerColumn`, or `gamesPerPage` to change a single league's layout.
+- **Per-league overrides**: Append the league suffix (`_nhl`, `_nfl`, `_nba`, `_mlb`, `_worldcup`, `_mls`, `_olympic_mhockey`, `_olympic_whockey`) to `scoreboardColumns`, `gamesPerColumn`, or `gamesPerPage` to change a single league's layout.
 - **Object form**: For `layoutScale` or highlight lists, you can pass an object with `default` and per-league keys.
 
 ### League rotation
@@ -152,7 +153,7 @@ config: {
 ```
 
 ### Highlighting
-Highlight any number of teams per league using the appropriate `_mlb`, `_nhl`, `_nfl`, `_nba`, `_worldcup`, `_olympic_mhockey` (or `_oly_mhockey`), or `_olympic_whockey` (or `_oly_whockey`) suffix. Highlights apply to scoreboards.
+Highlight any number of teams per league using the appropriate `_mlb`, `_nhl`, `_nfl`, `_nba`, `_worldcup`, `_mls`, `_olympic_mhockey` (or `_oly_mhockey`), or `_olympic_whockey` (or `_oly_whockey`) suffix. Highlights apply to scoreboards.
 
 Olympic hockey country mapping uses IOC-style 3-letter codes (`CAN`, `USA`, `FIN`, `SWE`, `GER`, `SUI`, `CZE`, `SVK`, `LAT`, `DEN`, `FRA`, `ITA`, `JPN`).
 
@@ -208,10 +209,12 @@ MMM-Scores/
    │  └─ kc.png  (lowercase filenames)
    ├─ nba/
    │  └─ ATL.png (etc.)
+   ├─ mls/       (optional)
+   │  └─ CHI.png (uppercase ESPN abbreviation)
    └─ oly/
       └─ USA.png (Olympic/World Cup country flags, uppercase country code)
 ```
-- **Logos**: Place transparent PNG logos named with the abbreviations used in-game data (`CUBS.png`, `NYR.png`, `kc.png`, `CHI.png`, etc.). The module falls back to text when a logo is missing. Olympic men's/women's hockey and World Cup soccer read from `images/oly/<CODE>.png` (for example `CAN.png`, `USA.png`, `SWE.png`).
+- **Logos**: Place transparent PNG logos named with the abbreviations used in-game data (`CUBS.png`, `NYR.png`, `kc.png`, `CHI.png`, etc.). The module falls back to text when a logo is missing. Olympic men's/women's hockey and World Cup soccer read from `images/oly/<CODE>.png` (for example `CAN.png`, `USA.png`, `SWE.png`). MLS reads from `images/mls/<ABBR>.png` using ESPN's club abbreviations (`CHI`, `LAFC`, `NYC`, ...); no MLS logos are bundled, so when a file is missing the card loads the club crest URL from the ESPN feed instead.
 - **Font**: Drop `fonts/TimesSquare-m105.ttf` into `fonts/`. The CSS registers it with `@font-face`.
 - **Styling tweaks**: Override CSS variables in `MMM-Scores.css` or globally (e.g., `css/custom.css`). Useful variables include `--scoreboard-card-width-base`, `--scoreboard-team-font-base`, `--scoreboard-value-font-base`, `--scoreboard-gap-base`, and `--matrix-gap-base`.
 - **Asset diagnostics**: Run `npm run check:assets` after adding logos or fonts. The command verifies required folders/files and warns about case-colliding PNG names that can behave differently across filesystems.
@@ -234,6 +237,7 @@ Scoreboard data comes from league-specific feeds with fallbacks where needed.
 - **NHL scores**: Prefers `statsapi.web.nhl.com` endpoints with automatic fallbacks to the public scoreboard and REST feeds; the date adjusts for early-morning previous-day fetches.
 - **NBA scores**: `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard` for the selected date.
 - **World Cup soccer scores**: `https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/scoreboard` for the selected date; live cards show `1H`, `2H`, `ET`, match minutes, stoppage time such as `45'+2'`, and shootout superscripts when provided by the feed.
+- **MLS scores**: `https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=<YYYYMMDD>` for the selected date (regular season and MLS Cup Playoffs), with the same soccer status formatting as the World Cup.
 - **NFL scores**: Weekly schedules from `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=<YYYYMMDD>` aggregated from Wednesday through Monday night. Bye-week teams are derived from the teams missing from that week's schedule (ESPN does not publish them) and are not shown in the playoffs.
 - **Men's Olympic hockey scores**: Primary `https://site.api.espn.com/apis/site/v2/sports/hockey/mens-olympics/scoreboard?dates=<YYYYMMDD>` with resilient provider-chain hooks (`olympics.com`, IIHF, TheSportsDB, Wikipedia/Wikidata finals) and last-good-data fallback.
 - **Women's Olympic hockey scores**: Primary `https://site.api.espn.com/apis/site/v2/sports/hockey/womens-olympics/scoreboard?dates=<YYYYMMDD>` with the same provider-chain/fallback architecture.
