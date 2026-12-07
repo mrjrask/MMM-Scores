@@ -61,6 +61,12 @@ test('_fetchLeagueGames routes each *_playoffs league to its own fetcher', async
   const nbaPayload = helper.sent[helper.sent.length - 1].payload;
   assert.equal(nbaPayload.league, 'nba_playoffs');
   assert.ok(nbaPayload.errorMessage);
+
+  currentFetchImpl = async () => { throw new Error('espn down'); };
+  await helper._fetchLeagueGames('mls_playoffs');
+  const mlsPayload = helper.sent[helper.sent.length - 1].payload;
+  assert.equal(mlsPayload.league, 'mls_playoffs');
+  assert.ok(mlsPayload.errorMessage);
 });
 
 test('a successful playoff fetch is delivered as extras.playoffs with an empty games array', async () => {
@@ -126,4 +132,12 @@ test('_getCachedPlayoffData keeps a non-live cache entry for up to 120s', async 
 
   await helper._getCachedPlayoffData('mlb_playoffs', fetchFn);
   assert.equal(calls, 0, 'a 60s-old non-live cache entry is still within the 120s TTL');
+});
+
+test('_hasLivePlayoffSeries also counts a live MLS Wild Card match', () => {
+  const helper = createHelper();
+  assert.equal(helper._hasLivePlayoffSeries({ series: [{ live: false }], wildcard: [{ live: true }] }), true);
+  assert.equal(helper._hasLivePlayoffSeries({ series: [{ live: false }], wildcard: [{ live: false }] }), false);
+  assert.equal(helper._hasLivePlayoffSeries({ series: [{ live: true }] }), true);
+  assert.equal(helper._hasLivePlayoffSeries(null), false);
 });

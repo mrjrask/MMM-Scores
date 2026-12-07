@@ -135,11 +135,44 @@ test('a decided slot dims the loser’s row and logo', () => {
 
 test('playoff screens use the module header for their title, like the scoreboards', () => {
   const definition = loadModuleDefinition();
-  for (const [league, title] of [['mlb_playoffs', 'MLB Playoffs'], ['nhl_playoffs', 'NHL Playoffs'], ['nba_playoffs', 'NBA Playoffs']]) {
+  for (const [league, title] of [['mlb_playoffs', 'MLB Playoffs'], ['nhl_playoffs', 'NHL Playoffs'], ['nba_playoffs', 'NBA Playoffs'], ['mls_playoffs', 'MLS Cup Playoffs']]) {
     const instance = createInstance(definition, { _getLeague() { return league; } });
     instance.config.showTitle = true;
     assert.equal(instance.getHeader(), title);
     instance.config.showTitle = false;
     assert.equal(instance.getHeader(), null);
   }
+});
+
+test('MLS playoff screen renders the 16-team bracket with MLS logos and a single-match status', () => {
+  const definition = loadModuleDefinition();
+  const seeds = { SD: 1, VAN: 2, LAFC: 3, MIN: 4, SEA: 5, ATX: 6, POR: 7, RSL: 8, PHI: 1, CIN: 2, CLB: 3, ORL: 4, CLT: 5, NYC: 6, NY: 7, MIA: 9 };
+  const done = (conference, position, top, bottom) => ({
+    round: 1, conference, position, best_of: 3, teams: [top, bottom], wins: { [top]: 2, [bottom]: 0 }, winner: top, live: false, next_start: null
+  });
+  const data = {
+    seeds,
+    names: { PHI: 'Philadelphia', ORL: 'Orlando' },
+    wildcard: [],
+    series: [
+      done('east', 0, 'PHI', 'MIA'), done('east', 1, 'ORL', 'CLT'), done('east', 2, 'CLB', 'NYC'), done('east', 3, 'CIN', 'NY'),
+      done('west', 0, 'SD', 'RSL'), done('west', 1, 'MIN', 'SEA'), done('west', 2, 'LAFC', 'ATX'), done('west', 3, 'VAN', 'POR'),
+      { round: 2, conference: 'east', position: 0, best_of: 1, teams: ['PHI', 'ORL'], wins: { PHI: 1, ORL: 1 }, pk: { PHI: 2, ORL: 4 }, winner: 'ORL', live: false, next_start: null }
+    ]
+  };
+  const instance = createInstance(definition, { currentExtras: { playoffs: data } });
+  const screen = instance._buildPlayoffScreen('mls_playoffs');
+  assert.equal(screen.className, 'playoff-screen playoff-screen-mls');
+
+  const labels = findAllExact(screen, 'playoff-col-label').map((n) => n.innerText);
+  assert.deepEqual(labels, ['R1', 'SF', 'CF', 'Cup', 'CF', 'SF', 'R1']);
+
+  const logos = dom.findAll(screen, (n) => /^playoff-slot-logo/.test(n.className || '')).map((n) => n.src);
+  assert.ok(logos.includes('images/mls/RBNY.png'), 'NY maps to the RBNY logo file');
+  assert.ok(logos.includes('images/mls/PHI.png'));
+
+  const heading = findAllExact(screen, 'playoff-series-heading')[0].innerText;
+  assert.equal(heading, 'Conference Semifinals');
+  const statuses = dom.findAll(screen, (n) => /playoff-series-status/.test(n.className || '')).map((n) => n.innerText);
+  assert.ok(statuses.includes('Orlando win 1-1 (4-2 PK)'));
 });

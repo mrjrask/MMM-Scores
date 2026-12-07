@@ -16,6 +16,7 @@ const NFL_MAX_BYE_TEAMS = 8;
 const MlbPlayoffData = require("./playoff-data-mlb");
 const NhlPlayoffData = require("./playoff-data-nhl");
 const NbaPlayoffData = require("./playoff-data-nba");
+const MlsPlayoffData = require("./playoff-data-mls");
 
 function createHttpFetchFallback(maxRedirects = 5) {
   const createAbortError = () => {
@@ -309,12 +310,13 @@ module.exports = NodeHelper.create({
     if (league === "mlb_playoffs") return this._fetchMlbPlayoffs();
     if (league === "nhl_playoffs") return this._fetchNhlPlayoffsScreen();
     if (league === "nba_playoffs") return this._fetchNbaPlayoffsScreen();
+    if (league === "mls_playoffs") return this._fetchMlsPlayoffsScreen();
     return this._fetchMlbGames();
   },
 
   // ----------------- Playoff bracket screens -----------------
   //
-  // Each league's data module (playoff-data-{mlb,nhl,nba}.js) fetches and
+  // Each league's data module (playoff-data-{mlb,nhl,nba,mls}.js) fetches and
   // normalizes that league's postseason feed (spec: playoff screens spec,
   // §3-4). Here we just cache the result in memory (120s, or 30s while any
   // series is live, per spec §2) and hand it to the front end as `extras`
@@ -322,7 +324,11 @@ module.exports = NodeHelper.create({
   // there's no per-game list to paginate for a bracket screen.
 
   _hasLivePlayoffSeries(data) {
-    return !!(data && Array.isArray(data.series) && data.series.some((s) => s && s.live));
+    if (!data) return false;
+    const isLive = (s) => !!(s && s.live);
+    // MLS keeps its one-match Wild Card round in a separate `wildcard` list.
+    return (Array.isArray(data.series) && data.series.some(isLive))
+      || (Array.isArray(data.wildcard) && data.wildcard.some(isLive));
   },
 
   async _getCachedPlayoffData(league, fetchFn) {
@@ -377,6 +383,20 @@ module.exports = NodeHelper.create({
     } catch (e) {
       console.error("🚨 NBA playoffs fetch failed:", e);
       this._notifyGamesWithFallback("nba_playoffs", [], { errorMessage: e.message });
+    }
+  },
+
+  async _fetchMlsPlayoffsScreen() {
+    try {
+      const data = await this._getCachedPlayoffData(
+        "mls_playoffs",
+        () => MlsPlayoffData.fetchMlsPlayoffs({ fetchJson: this._fetchJson.bind(this) })
+      );
+      console.log(`🏆 Sending MLS playoffs to front-end: ${(data.series || []).length} series.`);
+      this._notifyGames("mls_playoffs", [], { playoffs: data });
+    } catch (e) {
+      console.error("🚨 MLS playoffs fetch failed:", e);
+      this._notifyGamesWithFallback("mls_playoffs", [], { errorMessage: e.message });
     }
   },
 

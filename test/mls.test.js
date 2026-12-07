@@ -184,3 +184,22 @@ test('MLS final card shows shootout superscripts', () => {
   const supers = dom.findAll(card, (n) => n.className && /shootout-superscript/.test(n.className));
   assert.equal(supers.length, 2);
 });
+
+test('scoreboardColumns_mls overrides the column count for MLS only', () => {
+  const inst = createFrontend();
+  inst._resolveLayoutScale = () => 1;
+  inst.config.scoreboardColumns = 4;
+  inst.config.scoreboardColumns_mls = 2;
+  inst._syncScoreboardLayout();
+  assert.equal(inst._scoreboardColumns, 2);
+
+  inst._getLeague = () => 'nba';
+  inst._syncScoreboardLayout();
+  assert.equal(inst._scoreboardColumns, 4);
+
+  inst._getLeague = () => 'mls';
+  delete inst.config.scoreboardColumns_mls;
+  delete inst.config.scoreboardColumns;
+  inst._syncScoreboardLayout();
+  assert.equal(inst._scoreboardColumns, 4, 'MLS defaults to the 4-column compact layout');
+});

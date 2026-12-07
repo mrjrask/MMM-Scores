@@ -10,7 +10,7 @@
   // listed explicitly in `league`/`leagues`), but are intentionally excluded from the
   // "all" expansion below so off-season users don't get an empty/projected bracket
   // screen added to their rotation without asking for it.
-  var PLAYOFF_LEAGUES = ["mlb_playoffs", "nhl_playoffs", "nba_playoffs"];
+  var PLAYOFF_LEAGUES = ["mlb_playoffs", "nhl_playoffs", "nba_playoffs", "mls_playoffs"];
   var ALL_LEAGUE_TOKENS = SUPPORTED_LEAGUES.concat(PLAYOFF_LEAGUES);
 
   function normalizeLeagueKey(value) {
