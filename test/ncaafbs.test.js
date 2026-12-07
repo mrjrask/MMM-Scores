@@ -222,6 +222,10 @@ test('empty college boards drop out of the rotation once loaded', () => {
   inst.gamesByLeague = { ncaafbs: [{ id: 1 }], ncaafbs_bowls: [] };
   inst._rebuildLeagueRotation('mlb');
   assert.deepEqual(Array.from(inst._leagueRotation), ['mlb', 'ncaafbs']);
+
+  inst.extrasByLeague = { ncaafbs_bowls: { errorMessage: 'boom' } };
+  inst._rebuildLeagueRotation('mlb');
+  assert.deepEqual(Array.from(inst._leagueRotation), ['mlb', 'ncaafbs', 'ncaafbs_bowls'], 'a failed feed is not treated as empty');
 });
 
 test('college playoff screen draws the 12-team bracket with feed logos', () => {

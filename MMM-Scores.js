@@ -636,6 +636,9 @@
 
     _isLeagueLoadedAndEmpty: function (league) {
       if (!this.loadedLeagues || !this.loadedLeagues[league]) return false;
+      // A failed fetch also marks the league loaded; keep it so its error stays visible.
+      var extras = this.extrasByLeague && this.extrasByLeague[league];
+      if (extras && (extras.errorMessage || extras.isStale)) return false;
       var games = this.gamesByLeague && this.gamesByLeague[league];
       var schedule = this.scheduleGamesByLeague && this.scheduleGamesByLeague[league];
       return (!Array.isArray(games) || games.length === 0) && (!Array.isArray(schedule) || schedule.length === 0);
