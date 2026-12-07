@@ -168,8 +168,8 @@ test('MLS playoff screen renders the 16-team bracket with MLS logos and a single
   assert.deepEqual(labels, ['R1', 'SF', 'CF', 'Cup', 'CF', 'SF', 'R1']);
 
   const logos = dom.findAll(screen, (n) => /^playoff-slot-logo/.test(n.className || '')).map((n) => n.src);
-  assert.ok(logos.includes('images/mls/RBNY.png'), 'NY maps to the RBNY logo file');
-  assert.ok(logos.includes('images/mls/PHI.png'));
+  assert.ok(logos.includes('MMM-Scores/logo/mls/RBNY.png'), 'NY maps to the RBNY logo file');
+  assert.ok(logos.includes('MMM-Scores/logo/mls/PHI.png'));
 
   const heading = findAllExact(screen, 'playoff-series-heading')[0].innerText;
   assert.equal(heading, 'Conference Semifinals');

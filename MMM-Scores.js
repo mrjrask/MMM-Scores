@@ -106,13 +106,20 @@
     "venezuela": "VEN"
   };
 
-  // Maps ESPN (and other common) MLS abbreviations to the file names in images/mls/.
+  // Maps ESPN (and other common) MLS abbreviations to the file names in the "mls" logo folder.
   var MLS_LOGO_FILE_ALIASES = {
     NY: "RBNY", NYRB: "RBNY", RBNY: "RBNY",
     AUS: "ATX", LAG: "LA", NER: "NE", MON: "MTL", CFM: "MTL",
     SDFC: "SD", NSC: "NSH", KC: "SKC", SLC: "RSL", MNUFC: "MIN",
     CHA: "CLT", CLB: "CLB", CMB: "CLB", DCU: "DC", SJE: "SJ",
     SEA: "SEA", STL: "STL", VAN: "VAN", TOR: "TOR"
+  };
+
+  // Abbreviations whose file in the shared logo repository has a different name.
+  var LOGO_FILE_ALIASES = {
+    mlb: { WAS: "WSH" },
+    nba: { BKN: "BRK", WAS: "WSH" },
+    oly: { ALG: "DZA", HAI: "HTI" }
   };
 
   var MLB_LOGO_FILE_ALIASES = {
@@ -279,13 +286,19 @@
     gamesPerColumn: ["scoreboardRows", "rowsPerColumn"]
   };
 
-  var EXTENDED_LAYOUT_LEAGUES = { nfl: true, nhl: true, nba: true, worldcup: true, mls: true, olympic_mhockey: true, olympic_whockey: true };
+  var EXTENDED_LAYOUT_LEAGUES = { nfl: true, nhl: true, nba: true, worldcup: true, mls: true, ncaafbs: true, ncaafbs_bowls: true, olympic_mhockey: true, olympic_whockey: true };
 
-  var SUPPORTED_LEAGUES = ["mlb", "wbc", "nhl", "nfl", "nba", "worldcup", "mls", "olympic_mhockey", "olympic_whockey"];
-  var PLAYOFF_LEAGUES = ["mlb_playoffs", "nhl_playoffs", "nba_playoffs", "mls_playoffs"];
-  var ALL_LEAGUE_TOKENS = SUPPORTED_LEAGUES.concat(PLAYOFF_LEAGUES);
+  var SUPPORTED_LEAGUES = ["mlb", "wbc", "nhl", "nfl", "nba", "worldcup", "mls", "ncaafbs", "olympic_mhockey", "olympic_whockey"];
+  // Valid league tokens that "all" does not expand to (see shared-league-config.js).
+  var OPT_IN_LEAGUES = ["ncaafbs_bowls"];
+  var PLAYOFF_LEAGUES = ["mlb_playoffs", "nhl_playoffs", "nba_playoffs", "mls_playoffs", "ncaafbs_playoffs"];
+  var ALL_LEAGUE_TOKENS = SUPPORTED_LEAGUES.concat(OPT_IN_LEAGUES, PLAYOFF_LEAGUES);
+  // Rotation entries dropped once their (loaded) feed has nothing to show, so an
+  // off-season college board doesn't take a "No games" slot in the "all" rotation.
+  var SKIP_WHEN_EMPTY_LEAGUES = { ncaafbs: true, ncaafbs_bowls: true };
   var SCHEDULE_HEADER_NAMES = {
     mlb: "MLB", wbc: "WBC", nhl: "NHL", nfl: "NFL", nba: "NBA", worldcup: "World Cup", mls: "MLS",
+    ncaafbs: "NCAA FBS", ncaafbs_bowls: "NCAA FBS Bowl",
     olympic_mhockey: "Men's Olympic Hockey", olympic_whockey: "Women's Olympic Hockey"
   };
   var MLB_MAX_GAMES_PER_PAGE = 8;
@@ -307,6 +320,8 @@
       highlightedTeams_nba:             [],
       highlightedTeams_worldcup:        [],
       highlightedTeams_mls:             [],
+      highlightedTeams_ncaafbs:         [],
+      highlightedTeams_ncaafbs_bowls:   [],
       highlightedTeams_olympic_mhockey: [],
       highlightedTeams_olympic_whockey: [],
       highlightedTeams_oly_mhockey:     [],
@@ -343,12 +358,15 @@
       if (league === "nba") return "NBA Scoreboard";
       if (league === "worldcup") return "World Cup Scoreboard";
       if (league === "mls") return "MLS Scoreboard";
+      if (league === "ncaafbs") return "NCAA FBS Scoreboard";
+      if (league === "ncaafbs_bowls") return "NCAA FBS Bowl Scoreboard";
       if (league === "olympic_mhockey") return "Men's Olympic Hockey Scoreboard";
       if (league === "olympic_whockey") return "Women's Olympic Hockey Scoreboard";
       if (league === "mlb_playoffs") return "MLB Playoffs";
       if (league === "nhl_playoffs") return "NHL Playoffs";
       if (league === "nba_playoffs") return "NBA Playoffs";
       if (league === "mls_playoffs") return "MLS Cup Playoffs";
+      if (league === "ncaafbs_playoffs") return "College Football Playoff";
       return "Scoreboard";
     },
 
@@ -602,6 +620,7 @@
             : [];
           if (wbcGames.length === 0) continue;
         }
+        if (SKIP_WHEN_EMPTY_LEAGUES[league] && this._isLeagueLoadedAndEmpty(league)) continue;
         nextRotation.push(league);
       }
 
@@ -613,6 +632,16 @@
       var nextIndex = this._leagueRotation.indexOf(desiredLeague);
       if (nextIndex === -1) nextIndex = 0;
       this._activeLeagueIndex = nextIndex;
+    },
+
+    _isLeagueLoadedAndEmpty: function (league) {
+      if (!this.loadedLeagues || !this.loadedLeagues[league]) return false;
+      // A failed fetch also marks the league loaded; keep it so its error stays visible.
+      var extras = this.extrasByLeague && this.extrasByLeague[league];
+      if (extras && (extras.errorMessage || extras.isStale)) return false;
+      var games = this.gamesByLeague && this.gamesByLeague[league];
+      var schedule = this.scheduleGamesByLeague && this.scheduleGamesByLeague[league];
+      return (!Array.isArray(games) || games.length === 0) && (!Array.isArray(schedule) || schedule.length === 0);
     },
 
     _todayIsoInTimeZone: function () {
@@ -718,6 +747,14 @@
       if (league === "nba") return this.config.highlightedTeams_nba;
       if (league === "worldcup") return this.config.highlightedTeams_worldcup;
       if (league === "mls") return this.config.highlightedTeams_mls;
+      if (league === "ncaafbs") return this.config.highlightedTeams_ncaafbs;
+      if (league === "ncaafbs_bowls") {
+        // Bowl games share the regular NCAA FBS favorites unless overridden.
+        return this._pickFirstHighlightConfig([
+          this.config.highlightedTeams_ncaafbs_bowls,
+          this.config.highlightedTeams_ncaafbs
+        ]);
+      }
       if (league === "olympic_mhockey") {
         return this._pickFirstHighlightConfig([
           this.config.highlightedTeams_olympic_mhockey,
@@ -1229,6 +1266,21 @@
     },
 
 
+    _isCollegeFootballLeague: function (league) {
+      return league === "ncaafbs" || league === "ncaafbs_bowls";
+    },
+
+    _espnTeamLogoUrl: function (team) {
+      if (!team) return null;
+      if (typeof team.logo === "string" && /^https:\/\//.test(team.logo)) return team.logo;
+      var logos = Array.isArray(team.logos) ? team.logos : [];
+      for (var i = 0; i < logos.length; i++) {
+        var href = logos[i] && logos[i].href;
+        if (typeof href === "string" && /^https:\/\//.test(href)) return href;
+      }
+      return null;
+    },
+
     _isSoccerLeague: function (league) {
       return league === "worldcup" || league === "mls";
     },
@@ -1708,6 +1760,7 @@
       var league = this._getLeague();
       if (league === "nhl") return this._createNhlGameCard(game);
       if (league === "nfl") return game && game.nflByeCell ? this._createNflByeCard(game) : this._createNflGameCard(game);
+      if (this._isCollegeFootballLeague(league)) return this._createNflGameCard(game, league);
       if (league === "nba") return this._createNbaGameCard(game);
       if (league === "olympic_mhockey" || league === "olympic_whockey" || league === "worldcup" || league === "mls") return this._createNhlGameCard(game, league);
       return this._createMlbGameCard(game);
@@ -1794,14 +1847,34 @@
 
         var logo = document.createElement("img");
         logo.className = "scoreboard-team-logo";
-        if (logoAbbr) {
+        if (rowData.logoUrl) {
+          logo.src = rowData.logoUrl;
+        } else if (logoAbbr) {
           logo.src = this.getLogoUrl(logoAbbr);
         } else {
           logo.classList.add("logo-missing");
         }
         logo.alt = abbr;
-        logo.onerror = (function (imgEl) { return function () { imgEl.classList.add("logo-missing"); }; })(logo);
+        logo.onerror = (function (imgEl, fallbackUrl) {
+          var fallbackTried = false;
+          return function () {
+            // A feed crest that fails to load falls back to the hosted logo.
+            if (fallbackUrl && !fallbackTried) {
+              fallbackTried = true;
+              imgEl.src = fallbackUrl;
+              return;
+            }
+            imgEl.classList.add("logo-missing");
+          };
+        })(logo, (rowData.logoUrl && logoAbbr) ? this.getLogoUrl(logoAbbr) : null);
         team.appendChild(logo);
+
+        if (rowData.rank != null) {
+          var rankEl = document.createElement("span");
+          rankEl.className = "scoreboard-team-rank";
+          rankEl.textContent = String(rowData.rank);
+          team.appendChild(rankEl);
+        }
 
         var abbrEl = document.createElement("span");
         abbrEl.className = "scoreboard-team-abbr";
@@ -2267,8 +2340,11 @@
       });
     },
 
-    _createNflGameCard: function (game) {
-      var league = "nfl";
+    // Also renders the NCAA FBS boards: ESPN's college football feed has the same
+    // shape as the NFL one, so `leagueKey` only changes labels, logos and styling.
+    _createNflGameCard: function (game, leagueKey) {
+      var league = leagueKey || "nfl";
+      var isCollege = this._isCollegeFootballLeague(league);
       var competition = game && game.competitions && game.competitions[0];
       if (!competition) competition = {};
 
@@ -2571,6 +2647,9 @@
           type: (idx === 0) ? "away" : "home",
           abbr: abbr,
           logoAbbr: abbr,
+          // No college logos are bundled, so use the crest URL from the feed.
+          logoUrl: isCollege ? this._espnTeamLogoUrl(team) : null,
+          rank: isCollege ? this._collegeRank(entry) : null,
           highlight: highlight,
           isLoser: isLoser,
           record: record,
@@ -2814,6 +2893,12 @@
       }
     },
 
+    // ESPN reports the poll/CFP rank as curatedRank.current; 99 means unranked.
+    _collegeRank: function (competitor) {
+      var rank = competitor && competitor.curatedRank && Number(competitor.curatedRank.current);
+      return (isFinite(rank) && rank >= 1 && rank <= 25) ? rank : null;
+    },
+
     _formatNflRecord: function (competitor) {
       if (!competitor) return null;
 
@@ -2962,6 +3047,8 @@
         abbr = team.abbreviation || team.teamAbbreviation || team.triCode || team.shortDisplayName || name;
       } else if (league === "nfl") {
         abbr = team.abbreviation || team.teamAbbreviation || team.shortDisplayName || team.nickname || name;
+      } else if (this._isCollegeFootballLeague(league)) {
+        abbr = team.abbreviation || team.teamAbbreviation || team.shortDisplayName || team.location || name;
       } else if (league === "nba") {
         abbr = NBA_ABBREVIATION_OVERRIDES[name] || team.abbreviation || team.teamAbbreviation || team.shortDisplayName || team.nickname || name;
         // Check if the abbreviation itself needs to be overridden (e.g., UTAH -> UTA)
@@ -3070,16 +3157,31 @@
       return String(league || "").replace(/_playoffs$/, "");
     },
 
-    _mlsLogoPath: function (abbr) {
-      var mlsAbbr = String(abbr || "").trim().toUpperCase();
-      return "images/mls/" + (MLS_LOGO_FILE_ALIASES[mlsAbbr] || mlsAbbr) + ".png";
+    // Logos are not bundled. The node helper serves /<module name>/logo/<folder>/<file>
+    // (downloading from the shared logo repository on first use, then caching it on
+    // disk), so every logo is addressed by repository folder + file name.
+    _logoUrl: function (folder, file) {
+      var aliases = LOGO_FILE_ALIASES[folder];
+      var name = String(file || "").trim();
+      if (aliases && aliases[name.toUpperCase()]) name = aliases[name.toUpperCase()];
+      return (this.name || "MMM-Scores") + "/logo/" + folder + "/" + encodeURIComponent(name) + ".png";
     },
 
-    _playoffLogoUrl: function (sport, code) {
+    _mlsLogoFile: function (abbr) {
+      var mlsAbbr = String(abbr || "").trim().toUpperCase();
+      return MLS_LOGO_FILE_ALIASES[mlsAbbr] || mlsAbbr;
+    },
+
+    _playoffLogoUrl: function (sport, code, bracket) {
       if (!code) return null;
-      if (sport === "mls") return this.file(this._mlsLogoPath(code));
+      if (sport === "ncaafbs") {
+        // College crests come from the feed; the shared "ncaa" logo folder is the fallback.
+        var logos = (bracket && bracket.logos) || {};
+        return logos[code] || this._logoUrl("ncaa", String(code).toUpperCase());
+      }
+      if (sport === "mls") return this._logoUrl("mls", this._mlsLogoFile(code));
       var folder = (sport === "nhl" || sport === "nba") ? sport : "mlb";
-      return this.file("images/" + folder + "/" + String(code).toUpperCase() + ".png");
+      return this._logoUrl(folder, String(code).toUpperCase());
     },
 
     _playoffTeamName: function (bracket, code) {
@@ -3149,7 +3251,7 @@
     _PLAYOFF_LABEL_UNITS: 0.8,
 
     _buildPlayoffBracket: function (Lib, sport, bracket) {
-      var isMlb = sport === "mlb";
+      var isMlb = sport === "mlb" || sport === "ncaafbs"; // both are 12-team, bye-based brackets
       var colTops, bodyHeightUnits;
 
       if (isMlb) {
@@ -3187,7 +3289,7 @@
       if (rightMarker) inner.appendChild(rightMarker);
 
       if (bracket.champion) {
-        var champMarker = this._buildPlayoffMarker(sport, bracket.champion, null, 3, colTops[3][0], labelUnits, 1.2, "champion");
+        var champMarker = this._buildPlayoffMarker(sport, bracket.champion, null, 3, colTops[3][0], labelUnits, 1.2, "champion", bracket);
         if (champMarker) inner.appendChild(champMarker);
       }
 
@@ -3263,7 +3365,7 @@
         row.appendChild(seedEl);
       }
 
-      var logoUrl = this._playoffLogoUrl(sport, code);
+      var logoUrl = this._playoffLogoUrl(sport, code, bracket);
       if (logoUrl) {
         var img = document.createElement("img");
         img.className = "playoff-slot-logo";
@@ -3290,7 +3392,7 @@
 
     // Side/champion markers sit above a column's innermost slot (spec §7.2):
     // size = min(row_h*multiplier, slot_top), y = max(0, slot_top - size - row_h*0.4).
-    _buildPlayoffMarker: function (sport, logoCode, labelText, colIndex, slotTopUnits, labelUnits, sizeMultiplier, cssClass) {
+    _buildPlayoffMarker: function (sport, logoCode, labelText, colIndex, slotTopUnits, labelUnits, sizeMultiplier, cssClass, bracket) {
       var sizeUnits = Math.min(sizeMultiplier, slotTopUnits);
       if (sizeUnits <= 0.05) return null;
       var yUnits = Math.max(0, slotTopUnits - sizeUnits - 0.4);
@@ -3305,7 +3407,7 @@
       if (logoCode) {
         var img = document.createElement("img");
         img.className = "playoff-marker-logo";
-        img.src = this._playoffLogoUrl(sport, logoCode);
+        img.src = this._playoffLogoUrl(sport, logoCode, bracket);
         marker.appendChild(img);
       } else if (labelText) {
         var span = document.createElement("div");
@@ -3481,7 +3583,7 @@
         winsEl.innerText = wins;
       }
 
-      var logoUrl = this._playoffLogoUrl(sport, code);
+      var logoUrl = this._playoffLogoUrl(sport, code, bracket);
       var logoEl;
       if (logoUrl) {
         logoEl = document.createElement("img");
@@ -3522,28 +3624,15 @@
 
     getLogoUrl: function (abbr) {
       var league = this._getLeague();
-      var path;
-      if (league === "nhl") {
-        path = "images/nhl/" + String(abbr || "").toUpperCase() + ".png";
-      } else if (league === "olympic_mhockey") {
-        path = "images/oly/" + String(abbr || "").toUpperCase() + ".png";
-      } else if (league === "mls") {
-        path = this._mlsLogoPath(abbr);
-      } else if (league === "worldcup") {
-        path = "images/oly/" + String(abbr || "").toUpperCase() + ".png";
-      } else if (league === "olympic_whockey") {
-        path = "images/oly/" + String(abbr || "").toUpperCase() + ".png";
-      } else if (league === "nfl") {
-        path = "images/nfl/" + String(abbr || "").toLowerCase() + ".png";
-      } else if (league === "nba") {
-        path = "images/nba/" + String(abbr || "").toUpperCase() + ".png";
-      } else {
-        var mlbLogoRaw = String(abbr || "").trim();
-        var mlbAbbr = mlbLogoRaw.toUpperCase();
-        var mlbLogoFile = MLB_LOGO_FILE_ALIASES[mlbAbbr] || mlbLogoRaw || mlbAbbr;
-        path = "images/mlb/" + mlbLogoFile + ".png";
-      }
-      return this.file(path);
+      var upper = String(abbr || "").toUpperCase();
+      if (league === "nhl") return this._logoUrl("nhl", upper);
+      if (league === "olympic_mhockey" || league === "olympic_whockey" || league === "worldcup") return this._logoUrl("oly", upper);
+      if (league === "mls") return this._logoUrl("mls", this._mlsLogoFile(abbr));
+      if (league === "nfl") return this._logoUrl("nfl", String(abbr || "").toLowerCase());
+      if (this._isCollegeFootballLeague(league)) return this._logoUrl("ncaa", upper);
+      if (league === "nba") return this._logoUrl("nba", upper);
+      var mlbLogoRaw = String(abbr || "").trim();
+      return this._logoUrl("mlb", MLB_LOGO_FILE_ALIASES[mlbLogoRaw.toUpperCase()] || mlbLogoRaw);
     }
   });
 })();
