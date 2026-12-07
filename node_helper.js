@@ -7,6 +7,8 @@ const https      = require("https");
 const { URL }    = require("url");
 const LeagueConfig = require("./shared-league-config");
 const ScoreboardNormalizer = require("./scoreboard-normalizer");
+const path = require("path");
+const { LogoCache } = require("./logo-cache");
 const NFL_TEAM_ABBREVIATIONS = [
   "ARI", "ATL", "BAL", "BUF", "CAR", "CHI", "CIN", "CLE", "DAL", "DEN", "DET",
   "GB", "HOU", "IND", "JAX", "KC", "LAC", "LAR", "LV", "MIA", "MIN", "NE", "NO",
@@ -17,6 +19,7 @@ const MlbPlayoffData = require("./playoff-data-mlb");
 const NhlPlayoffData = require("./playoff-data-nhl");
 const NbaPlayoffData = require("./playoff-data-nba");
 const MlsPlayoffData = require("./playoff-data-mls");
+const NcaafbsPlayoffData = require("./playoff-data-ncaafbs");
 
 function createHttpFetchFallback(maxRedirects = 5) {
   const createAbortError = () => {
@@ -78,14 +81,16 @@ function createHttpFetchFallback(maxRedirects = 5) {
       res.on("data", (chunk) => chunks.push(chunk));
       res.on("error", (error) => settle(reject, error));
       res.on("end", () => {
-        const body = Buffer.concat(chunks).toString("utf8");
+        const raw = Buffer.concat(chunks);
+        const body = raw.toString("utf8");
         const response = {
           ok: status >= 200 && status < 300,
           status,
           statusText: res.statusMessage || "",
           headers: res.headers || {},
           text: async () => body,
-          json: async () => JSON.parse(body)
+          json: async () => JSON.parse(body),
+          arrayBuffer: async () => raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)
         };
         settle(resolve, response);
       });
@@ -196,6 +201,62 @@ module.exports = NodeHelper.create({
     this._providerCache = new Map();
     this._olympicLastGoodByLeague = {};
     this._lastGoodByLeague = {};
+    this._logoCache = null;
+
+    // Team logos are not bundled: /MMM-Scores/logo/<folder>/<FILE>.png downloads
+    // from the shared logo repository on first use and is served from disk after.
+    if (this.expressApp && typeof this.expressApp.get === "function") {
+      this.expressApp.get("/MMM-Scores/logo/:folder/:file", (req, res) => this._serveLogo(req, res));
+    }
+  },
+
+  _getLogoCache() {
+    if (!this._logoCache) {
+      const cfg = this.config || {};
+      const days = Number(cfg.logoCacheDays);
+      this._logoCache = new LogoCache({
+        cacheDir: path.resolve(__dirname, cfg.logoCacheDir || ".logo-cache"),
+        baseUrl: cfg.logoBaseUrl || undefined,
+        ttlMs: Number.isFinite(days) && days > 0 ? days * 24 * 60 * 60 * 1000 : undefined,
+        download: (url) => this._downloadLogo(url)
+      });
+    }
+    return this._logoCache;
+  },
+
+  async _downloadLogo(url) {
+    const timeoutMs = this._requestTimeoutMs();
+    let timer = null;
+    const options = { timeout: timeoutMs };
+    if (typeof AbortController !== "undefined") {
+      const controller = new AbortController();
+      options.signal = controller.signal;
+      timer = setTimeout(() => controller.abort(), timeoutMs);
+    }
+    try {
+      const res = await fetch(url, options);
+      if (res.status !== 200) return { status: res.status };
+      return { status: 200, buffer: Buffer.from(await res.arrayBuffer()) };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  },
+
+  async _serveLogo(req, res) {
+    try {
+      const { folder, file } = req.params || {};
+      const logoPath = await this._getLogoCache().resolve(folder, file);
+      if (!logoPath) {
+        res.set("Cache-Control", "public, max-age=300");
+        res.status(404).end();
+        return;
+      }
+      res.set("Cache-Control", "public, max-age=86400");
+      res.sendFile(logoPath);
+    } catch (e) {
+      console.warn("⚠️ Logo request failed:", e && e.message ? e.message : e);
+      res.status(404).end();
+    }
   },
 
   stop() {
@@ -206,6 +267,7 @@ module.exports = NodeHelper.create({
   socketNotificationReceived(notification, payload) {
     if (notification === "INIT") {
       this.config = payload || {};
+      this._logoCache = null; // pick up logoBaseUrl / logoCacheDays changes
       this.leagues = this._resolveConfiguredLeagues();
       if (!Array.isArray(this.leagues) || this.leagues.length === 0) {
         this.leagues = [this._getLeague()];
@@ -307,16 +369,18 @@ module.exports = NodeHelper.create({
     if (league === "nba") return this._fetchNbaGames();
     if (league === "worldcup") return this._fetchWorldCupGames();
     if (league === "mls") return this._fetchMlsGames();
+    if (league === "ncaafbs" || league === "ncaafbs_bowls") return this._fetchNcaafbsGames(league);
     if (league === "mlb_playoffs") return this._fetchMlbPlayoffs();
     if (league === "nhl_playoffs") return this._fetchNhlPlayoffsScreen();
     if (league === "nba_playoffs") return this._fetchNbaPlayoffsScreen();
     if (league === "mls_playoffs") return this._fetchMlsPlayoffsScreen();
+    if (league === "ncaafbs_playoffs") return this._fetchNcaafbsPlayoffsScreen();
     return this._fetchMlbGames();
   },
 
   // ----------------- Playoff bracket screens -----------------
   //
-  // Each league's data module (playoff-data-{mlb,nhl,nba,mls}.js) fetches and
+  // Each league's data module (playoff-data-{mlb,nhl,nba,mls,ncaafbs}.js) fetches and
   // normalizes that league's postseason feed (spec: playoff screens spec,
   // §3-4). Here we just cache the result in memory (120s, or 30s while any
   // series is live, per spec §2) and hand it to the front end as `extras`
@@ -397,6 +461,20 @@ module.exports = NodeHelper.create({
     } catch (e) {
       console.error("🚨 MLS playoffs fetch failed:", e);
       this._notifyGamesWithFallback("mls_playoffs", [], { errorMessage: e.message });
+    }
+  },
+
+  async _fetchNcaafbsPlayoffsScreen() {
+    try {
+      const data = await this._getCachedPlayoffData(
+        "ncaafbs_playoffs",
+        () => NcaafbsPlayoffData.fetchNcaafbsPlayoffs({ fetchJson: this._fetchJson.bind(this) })
+      );
+      console.log(`🏆 Sending College Football Playoff to front-end: ${(data.series || []).length} games.`);
+      this._notifyGames("ncaafbs_playoffs", [], { playoffs: data });
+    } catch (e) {
+      console.error("🚨 College Football Playoff fetch failed:", e);
+      this._notifyGamesWithFallback("ncaafbs_playoffs", [], { errorMessage: e.message });
     }
   },
 
@@ -2230,6 +2308,77 @@ module.exports = NodeHelper.create({
     } catch (e) {
       console.error("🚨 MLS fetchGames failed:", e);
       this._notifyGamesWithFallback("mls", [], { errorMessage: e.message });
+    }
+  },
+
+  // ESPN groups=80 is FBS. The regular-season board ("ncaafbs") and the bowl board
+  // ("ncaafbs_bowls") read the same daily feed and split it by postseason status, so
+  // a bowl or CFP game never shows up on both.
+  _ncaafbsEventHeadline(event) {
+    const competition = event && event.competitions && event.competitions[0];
+    const notes = (competition && Array.isArray(competition.notes) && competition.notes)
+      || (event && Array.isArray(event.notes) && event.notes)
+      || [];
+    for (let i = 0; i < notes.length; i += 1) {
+      const text = notes[i] && (notes[i].headline || notes[i].text);
+      if (text) return String(text);
+    }
+    return "";
+  },
+
+  _isNcaafbsPostseasonEvent(event) {
+    if (!event) return false;
+    const headline = this._ncaafbsEventHeadline(event);
+    const bowlOrPlayoff = /\bbowl\b|college football playoff|\bcfp\b|national championship/i.test(headline);
+    const season = event.season || {};
+    const seasonType = season.type == null || season.type === "" ? NaN : Number(season.type);
+    if (Number.isFinite(seasonType)) {
+      // Rivalry games such as the Iron Bowl are regular season, so season type wins
+      // over the headline. A postseason-typed game whose headline names neither a
+      // bowl nor the playoff (e.g. Army-Navy) stays on the regular board.
+      return seasonType === 3 && (!headline || bowlOrPlayoff);
+    }
+    return String(season.slug || "").toLowerCase() === "post-season" ? (!headline || bowlOrPlayoff) : false;
+  },
+
+  _fetchNcaafbsFeed(url) {
+    // Both college boards can be configured at once; share one request per poll.
+    if (!this._ncaafbsFeedMemo) this._ncaafbsFeedMemo = new Map();
+    const hit = this._ncaafbsFeedMemo.get(url);
+    if (hit && Date.now() - hit.at < 5000) return hit.promise;
+    const promise = this._fetchJson(url, {}, url);
+    this._ncaafbsFeedMemo.set(url, { at: Date.now(), promise });
+    promise.catch(() => this._ncaafbsFeedMemo.delete(url));
+    return promise;
+  },
+
+  async _fetchNcaafbsGames(league) {
+    const baseUrl = "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?groups=80&limit=300";
+    const wantPostseason = league === "ncaafbs_bowls";
+    const select = (json) => this._sortEspnEventsByDate(this._collectEspnScoreboardEvents(json))
+      .filter((event) => this._isNcaafbsPostseasonEvent(event) === wantPostseason);
+    const label = wantPostseason ? "NCAA FBS bowl" : "NCAA FBS";
+    try {
+      const context = this._getScoreboardDateContext();
+      const { dateIso, dateCompact } = context;
+      const events = select(await this._fetchNcaafbsFeed(`${baseUrl}&dates=${dateCompact}`));
+
+      let scheduleGames = [];
+      if (context.beforeUpdateCutoff) {
+        const scheduleUrl = `${baseUrl}&dates=${context.todayCompact}`;
+        try {
+          scheduleGames = select(await this._fetchNcaafbsFeed(scheduleUrl));
+        } catch (scheduleError) {
+          console.warn(`⚠️ ${label} schedule fetch failed for ${context.todayIso}:`, scheduleError.message || scheduleError);
+        }
+      }
+
+      const displayEvents = context.beforeUpdateCutoff ? this._finalGamesOnly(events) : events;
+      console.log(`🏈 Sending ${displayEvents.length} ${label} games for ${dateIso} to front-end.`);
+      this._notifyGames(league, displayEvents, { scheduleGames, showingPreviousFinals: context.beforeUpdateCutoff });
+    } catch (e) {
+      console.error(`🚨 ${label} fetchGames failed:`, e);
+      this._notifyGamesWithFallback(league, [], { errorMessage: e.message });
     }
   },
 

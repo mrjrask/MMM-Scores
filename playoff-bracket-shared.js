@@ -1,7 +1,8 @@
 /* playoff-bracket-shared.js
  *
  * Pure, DOM-free logic shared between node_helper.js (server side) and
- * MMM-Scores.js (browser side) for the MLB/NHL/NBA/MLS playoff bracket screens.
+ * MMM-Scores.js (browser side) for the MLB/NHL/NBA/MLS/College Football Playoff
+ * bracket screens.
  *
  * Responsibilities:
  *  - Turn a league's normalized postseason feed (see the playoff screens spec,
@@ -34,6 +35,22 @@
   };
   var MLB_ROUND_BEST_OF_DEFAULT = { F: 3, D: 5, L: 7, W: 7 };
   var MLB_COLUMN_LABELS = { F: "WC", D: "DS", L: "LCS", W: "WS" };
+
+  // College Football Playoff: 12 teams, seeds 1-4 on a bye, single games throughout.
+  var CFP_ROUND_ORDER = ["F", "Q", "S", "C"];
+  var CFP_ROUND_NAMES = {
+    F: "First Round",
+    Q: "Quarterfinals",
+    S: "Semifinals",
+    C: "National Championship"
+  };
+  var CFP_COLUMN_LABELS = ["R1", "QF", "SF", "Final", "SF", "QF", "R1"];
+  // First Round pairings (higher seed first) in bracket order; each winner
+  // meets the bye seed at the same index in CFP_SIDES.
+  var CFP_SIDES = {
+    left: { firstRound: [[8, 9], [5, 12]], byes: [1, 4] },
+    right: { firstRound: [[7, 10], [6, 11]], byes: [2, 3] }
+  };
 
   var ROUND16_ORDER = [1, 2, 3, 4];
   var NHL_ROUND_NAMES = {
@@ -268,6 +285,91 @@
   }
 
   // ---------------------------------------------------------------------
+  // College Football Playoff: 12 teams with byes. Same column geometry as MLB;
+  // the two halves are fixed by seed rather than by league.
+  // ---------------------------------------------------------------------
+
+  function buildBracketCfp(data) {
+    data = data || {};
+    var series = Array.isArray(data.series) ? data.series : [];
+    var seeds = data.seeds || {};
+
+    function seedTeam(seedNum) {
+      for (var code in seeds) {
+        if (Object.prototype.hasOwnProperty.call(seeds, code) && seeds[code] === seedNum) return code;
+      }
+      return null;
+    }
+
+    var sides = {};
+    ["left", "right"].forEach(function (side) {
+      var cfg = CFP_SIDES[side];
+
+      // Every game involves a team seeded on one half of the bracket until the
+      // semifinal winners meet, so a half only takes games with one of its seeds.
+      var halfSeeds = cfg.byes.concat(cfg.firstRound[0], cfg.firstRound[1]);
+      var halfTeams = halfSeeds.map(seedTeam).filter(Boolean);
+      var byRound = function (round) {
+        return series.filter(function (s) {
+          return s.round === round && (s.teams || []).some(function (t) { return halfTeams.indexOf(t) !== -1; });
+        });
+      };
+
+      var firstRound = [emptySlot(), emptySlot()];
+      fillRound(firstRound, byRound("F"), {
+        expectedTeams: cfg.firstRound.map(function (pair) { return [seedTeam(pair[0]), seedTeam(pair[1])]; }),
+        sortBySeed: true,
+        seeds: seeds
+      });
+
+      var quarters = [emptySlot(), emptySlot()];
+      fillRound(quarters, byRound("Q"), {
+        expectedTeams: [
+          [seedTeam(cfg.byes[0]), winnerOf(firstRound[0])],
+          [seedTeam(cfg.byes[1]), winnerOf(firstRound[1])]
+        ],
+        sortBySeed: true,
+        seeds: seeds
+      });
+
+      var semi = [emptySlot()];
+      fillRound(semi, byRound("S"), {
+        expectedTeams: [[winnerOf(quarters[0]), winnerOf(quarters[1])]],
+        sortBySeed: true,
+        seeds: seeds
+      });
+
+      sides[side] = { F: firstRound, Q: quarters, S: semi };
+    });
+
+    var final = [emptySlot()];
+    fillRound(final, series.filter(function (s) { return s.round === "C"; }), {
+      expectedTeams: [[winnerOf(sides.left.S[0]), winnerOf(sides.right.S[0])]],
+      sortBySeed: true,
+      seeds: seeds
+    });
+
+    return {
+      sport: "ncaafbs",
+      season: data.season || null,
+      columns: [
+        sides.left.F, sides.left.Q, sides.left.S,
+        final,
+        sides.right.S, sides.right.Q, sides.right.F
+      ],
+      columnLabels: CFP_COLUMN_LABELS.slice(),
+      sides: sides,
+      final: final[0],
+      champion: winnerOf(final[0]),
+      leftLogo: null,
+      rightLogo: null,
+      seeds: seeds,
+      names: data.names || {},
+      logos: data.logos || {}
+    };
+  }
+
+  // ---------------------------------------------------------------------
   // NHL / NBA: 16 teams (spec §5.2)
   // ---------------------------------------------------------------------
 
@@ -375,6 +477,37 @@
     return { round: "F", projected: true, slots: slotsByRound.F };
   }
 
+  // Shared by the bye-based brackets: the earliest round with an undecided game,
+  // else the last round that has games, else a projected first round.
+  function pickCurrentRoundFrom(order, slotsByRound, projectedRound) {
+    var anyReal = false;
+    for (var i = 0; i < order.length; i++) {
+      var real = realSeriesIn(slotsByRound[order[i]]);
+      if (real.length === 0) continue;
+      anyReal = true;
+      if (real.some(function (s) { return !s.winner; })) {
+        return { round: order[i], projected: false, slots: slotsByRound[order[i]] };
+      }
+    }
+    if (anyReal) {
+      for (var j = order.length - 1; j >= 0; j--) {
+        if (realSeriesIn(slotsByRound[order[j]]).length > 0) {
+          return { round: order[j], projected: false, slots: slotsByRound[order[j]] };
+        }
+      }
+    }
+    return { round: projectedRound, projected: true, slots: slotsByRound[projectedRound] };
+  }
+
+  function cfpSlotsByRound(bracket) {
+    return {
+      F: bracket.sides.left.F.concat(bracket.sides.right.F),
+      Q: bracket.sides.left.Q.concat(bracket.sides.right.Q),
+      S: bracket.sides.left.S.concat(bracket.sides.right.S),
+      C: [bracket.final]
+    };
+  }
+
   function pickCurrentRound16(bracket) {
     var slotsByRound = {
       1: bracket.sides.west[1].concat(bracket.sides.east[1]),
@@ -416,6 +549,7 @@
   }
 
   function roundHeading(sport, round, projected, bestOfOverride) {
+    if (sport === "ncaafbs") return (projected ? "Projected " : "") + CFP_ROUND_NAMES[round];
     var name = sport === "mlb" ? MLB_ROUND_NAMES[round] : roundNamesFor(sport)[round];
     if (projected) return "Projected " + name;
     var bestOf = bestOfOverride || (sport === "mlb" ? MLB_ROUND_BEST_OF_DEFAULT[round] : sport === "mls" ? MLS_ROUND_BEST_OF[round] : 7);
@@ -465,6 +599,11 @@
       bestOf = current.slots.reduce(function (acc, s) {
         return (s.series && s.series.best_of) ? s.series.best_of : acc;
       }, MLB_ROUND_BEST_OF_DEFAULT[current.round]);
+    } else if (sport === "ncaafbs") {
+      bracket = buildBracketCfp(data);
+      var cfpSlots = cfpSlotsByRound(bracket);
+      current = pickCurrentRoundFrom(CFP_ROUND_ORDER, cfpSlots, "F");
+      list = cfpSlots[current.round];
     } else if (sport === "mls") {
       bracket = buildBracket16(data, sport);
       var wildcardSlots = mlsWildcardSlots(data);
@@ -581,7 +720,8 @@
     }
 
     if (series.live && singleMatch) {
-      return { text: "LIVE", cls: "live" };
+      // Football games say where they are ("2:41 - 3rd"); soccer matches just say LIVE.
+      return { text: series.live_detail ? "LIVE · " + series.live_detail : "LIVE", cls: "live" };
     }
 
     if (series.live) {
@@ -664,12 +804,15 @@
     fillRound: fillRound,
     buildBracketMlb: buildBracketMlb,
     buildBracket16: buildBracket16,
+    buildBracketCfp: buildBracketCfp,
     buildPlayoffView: buildPlayoffView,
 
     // round metadata
     MLB_ROUND_ORDER: MLB_ROUND_ORDER,
     MLB_ROUND_NAMES: MLB_ROUND_NAMES,
     MLB_COLUMN_LABELS: MLB_COLUMN_LABELS,
+    CFP_ROUND_ORDER: CFP_ROUND_ORDER,
+    CFP_ROUND_NAMES: CFP_ROUND_NAMES,
     ROUND16_ORDER: ROUND16_ORDER,
     NHL_ROUND_NAMES: NHL_ROUND_NAMES,
     NBA_ROUND_NAMES: NBA_ROUND_NAMES,

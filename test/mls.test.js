@@ -129,10 +129,10 @@ test('MLS header, highlights, and logo path', () => {
   inst._isSchedulePage = () => false;
   assert.equal(inst.getHeader(), 'MLS Scoreboard');
   assert.deepEqual(Array.from(inst._getHighlightedTeamsConfig()), ['CHI']);
-  assert.equal(inst.getLogoUrl('lafc'), '/modules/MMM-Scores/images/mls/LAFC.png');
+  assert.equal(inst.getLogoUrl('lafc'), 'MMM-Scores/logo/mls/LAFC.png');
 });
 
-test('MLS live card uses soccer clock and bundled logos', () => {
+test('MLS live card uses soccer clock and hosted logos', () => {
   const inst = createFrontend();
   const game = mlsEvent(
     'live',
@@ -156,17 +156,19 @@ test('MLS live card uses soccer clock and bundled logos', () => {
 
   const logos = dom.findAll(card, (n) => n.className && /scoreboard-team-logo/.test(n.className));
   assert.equal(logos.length, 2);
-  assert.equal(logos[0].src, '/modules/MMM-Scores/images/mls/CHI.png');
-  assert.equal(logos[1].src, '/modules/MMM-Scores/images/mls/RBNY.png');
+  assert.equal(logos[0].src, 'MMM-Scores/logo/mls/CHI.png');
+  assert.equal(logos[1].src, 'MMM-Scores/logo/mls/RBNY.png');
 });
 
-test('every MLS logo alias points at a file in images/mls', () => {
+test('every MLS logo alias points at a file in the hosted mls logo folder', () => {
   const inst = createFrontend();
-  const files = new Set(fs.readdirSync(path.join(__dirname, '..', 'images', 'mls')));
+  // File names present in mrjrask/images standard/mls.
+  const files = new Set(['ATL', 'ATX', 'CHI', 'CIN', 'CLB', 'CLT', 'COL', 'DAL', 'DC', 'HOU', 'LA', 'LAFC', 'MIA', 'MIN',
+    'MTL', 'NE', 'NSH', 'NYC', 'ORL', 'PHI', 'POR', 'RBNY', 'RSL', 'SD', 'SEA', 'SJ', 'SKC', 'STL', 'TOR', 'VAN'].map((n) => n + '.png'));
   const espnAbbrs = ['ATL', 'ATX', 'CHI', 'CIN', 'CLB', 'CLT', 'COL', 'DAL', 'DC', 'HOU', 'LA', 'LAFC', 'MIA', 'MIN',
     'MTL', 'NE', 'NSH', 'NY', 'NYC', 'ORL', 'PHI', 'POR', 'RSL', 'SD', 'SEA', 'SJ', 'SKC', 'STL', 'TOR', 'VAN'];
   for (const abbr of espnAbbrs.concat(['NYRB', 'LAG', 'AUS', 'MON', 'NER', 'KC', 'SLC', 'DCU'])) {
-    const file = inst.getLogoUrl(abbr).split('/').pop();
+    const file = decodeURIComponent(inst.getLogoUrl(abbr).split('/').pop());
     assert.ok(files.has(file), `${abbr} -> ${file} missing`);
   }
 });

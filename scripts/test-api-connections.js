@@ -107,6 +107,18 @@ async function main() {
       url: "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
     },
     {
+      name: "NCAA FBS ESPN scoreboard",
+      url: `https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?groups=80&limit=300&dates=${dateCompact}`
+    },
+    {
+      name: "NCAA FBS ESPN CFP rankings (playoff seeds)",
+      url: "https://site.api.espn.com/apis/site/v2/sports/football/college-football/rankings"
+    },
+    {
+      name: "Team logo repository (raw.githubusercontent.com)",
+      url: "https://raw.githubusercontent.com/mrjrask/images/main/standard/nfl/ari.png"
+    },
+    {
       name: "World Cup ESPN scoreboard",
       url: `https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/scoreboard?dates=${dateCompact}`
     },

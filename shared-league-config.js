@@ -4,14 +4,19 @@
 }(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var SUPPORTED_LEAGUES = ["mlb", "wbc", "nhl", "nfl", "nba", "worldcup", "mls", "olympic_mhockey", "olympic_whockey"];
+  var SUPPORTED_LEAGUES = ["mlb", "wbc", "nhl", "nfl", "nba", "worldcup", "mls", "ncaafbs", "olympic_mhockey", "olympic_whockey"];
+
+  // The bowl scoreboard is a valid league token but, like the playoff screens, is
+  // left out of "all": it is only populated during bowl season and would otherwise
+  // duplicate the postseason games that the regular NCAA FBS board filters out.
+  var OPT_IN_LEAGUES = ["ncaafbs_bowls"];
 
   // Playoff bracket screens are opt-in: they are valid league tokens (so they can be
   // listed explicitly in `league`/`leagues`), but are intentionally excluded from the
   // "all" expansion below so off-season users don't get an empty/projected bracket
   // screen added to their rotation without asking for it.
-  var PLAYOFF_LEAGUES = ["mlb_playoffs", "nhl_playoffs", "nba_playoffs", "mls_playoffs"];
-  var ALL_LEAGUE_TOKENS = SUPPORTED_LEAGUES.concat(PLAYOFF_LEAGUES);
+  var PLAYOFF_LEAGUES = ["mlb_playoffs", "nhl_playoffs", "nba_playoffs", "mls_playoffs", "ncaafbs_playoffs"];
+  var ALL_LEAGUE_TOKENS = SUPPORTED_LEAGUES.concat(OPT_IN_LEAGUES, PLAYOFF_LEAGUES);
 
   function normalizeLeagueKey(value) {
     if (value == null) return null;
