@@ -264,13 +264,15 @@ test('logo route serves cached files and 404s unknown logos', async () => {
   });
   const respond = () => {
     const r = { headers: {}, status(code) { r.code = code; return r; }, set(k, v) { r.headers[k] = v; return r; },
-      end() { r.ended = true; }, sendFile(p) { r.file = p; } };
+      end() { r.ended = true; }, sendFile(p, opts) { r.file = p; r.sendOptions = opts; } };
     return r;
   };
 
   const ok = respond();
   await helper._serveLogo({ params: { folder: 'ncaa', file: 'OSU.png' } }, ok);
   assert.equal(ok.file, path.resolve(__dirname, '..', dir, 'ncaa', 'OSU.png'));
+  // The default cache folder is ".logo-cache"; Express 5 404s dot-directories by default.
+  assert.equal(ok.sendOptions && ok.sendOptions.dotfiles, 'allow');
   assert.deepEqual(urls, ['https://example.test/standard/ncaa/OSU.png']);
 
   const missing = respond();
