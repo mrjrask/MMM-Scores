@@ -3153,7 +3153,9 @@
       var aliases = LOGO_FILE_ALIASES[folder];
       var name = String(file || "").trim();
       if (aliases && aliases[name.toUpperCase()]) name = aliases[name.toUpperCase()];
-      return (this.name || "MMM-Scores") + "/logo/" + folder + "/" + encodeURIComponent(name) + ".png";
+      var url = (this.name || "MMM-Scores") + "/logo/" + folder + "/" + encodeURIComponent(name) + ".png";
+      // A logo that only loaded after a retry keeps using the URL that worked.
+      return (this._logoRetryUrls && this._logoRetryUrls[url]) || url;
     },
 
     // Diagnostics for logos that load in the page but then disappear: each
@@ -3165,20 +3167,51 @@
       var self = this;
       img.addEventListener("error", function () {
         var src = img.currentSrc || img.src || "";
-        if (!src || typeof fetch !== "function") {
-          self._reportLogo("failed", src, "no further detail");
+        // Only our own hosted logos are retried; feed crests have their own fallback.
+        var hosted = src.indexOf("/logo/") !== -1;
+        if (hosted && !img.getAttribute("data-logo-retry")) {
+          var timing = self._logoTimingDetail(src);
+          var retrySrc = src.split("?")[0] + "?r=" + Date.now();
+          img.setAttribute("data-logo-retry", self._relativeLogoUrl(src));
+          self._reportLogo("failed", src.split("?")[0], timing + "; retrying with a fresh URL");
+          // The element's own onerror (which hides the logo) runs after this
+          // listener, so undo it once it has run, then load the fresh URL.
+          setTimeout(function () {
+            img.classList.remove("logo-missing");
+            img.style.display = "";
+            img.src = retrySrc;
+          }, 0);
           return;
         }
+        if (!src || typeof fetch !== "function") {
+          self._reportLogo("retry-failed", src, "no further detail");
+          return;
+        }
+        var timing2 = self._logoTimingDetail(src);
         fetch(src, { cache: "no-store" }).then(function (res) {
-          return res.arrayBuffer().then(function (body) {
-            self._reportLogo("failed", src, "refetch HTTP " + res.status + ", " +
-              (res.headers.get("content-type") || "no content-type") + ", " + body.byteLength + " bytes");
+          return res.blob().then(function (blob) {
+            var head = "refetch HTTP " + res.status + ", " + (res.headers.get("content-type") || "no content-type") + ", " + blob.size + " bytes";
+            if (typeof createImageBitmap !== "function") return head + ", decode test unavailable";
+            return createImageBitmap(blob).then(function (bmp) {
+              return head + ", decodes fine (" + bmp.width + "x" + bmp.height + ")";
+            }, function (e) {
+              return head + ", DECODE FAILED: " + (e && e.message ? e.message : e);
+            });
           });
+        }).then(function (detail) {
+          self._reportLogo("retry-failed", src.split("?")[0], timing2 + "; " + detail);
         }).catch(function (e) {
-          self._reportLogo("failed", src, "refetch error: " + (e && e.message ? e.message : e));
+          self._reportLogo("retry-failed", src.split("?")[0], timing2 + "; refetch error: " + (e && e.message ? e.message : e));
         });
       });
       img.addEventListener("load", function () {
+        var retriedFrom = img.getAttribute("data-logo-retry");
+        if (retriedFrom) {
+          // Later redraws go straight to the URL that worked.
+          self._logoRetryUrls = self._logoRetryUrls || {};
+          self._logoRetryUrls[retriedFrom] = self._relativeLogoUrl(img.currentSrc || img.src || "");
+          self._reportLogo("recovered", "", "logos load after retrying with a fresh URL, e.g. " + (img.currentSrc || img.src || ""));
+        }
         setTimeout(function () {
           if (!img.isConnected || typeof window === "undefined" || !window.getComputedStyle) return;
           var src = img.currentSrc || img.src || "";
@@ -3194,6 +3227,29 @@
           else self._reportLogo("ok", "", "first logo displayed: " + src);
         }, 1500);
       });
+    },
+
+    // What the browser's own request for an image got, from Resource Timing.
+    _logoTimingDetail: function (src) {
+      try {
+        if (typeof performance === "undefined" || !performance.getEntriesByName) return "no timing";
+        var entries = performance.getEntriesByName(src);
+        if (!entries || !entries.length) return "no network entry (request never made or blocked)";
+        var e = entries[entries.length - 1];
+        var parts = [];
+        if (typeof e.responseStatus === "number" && e.responseStatus) parts.push("img request HTTP " + e.responseStatus);
+        parts.push((e.transferSize === 0 && e.decodedBodySize > 0) ? "served from browser cache" : "transfer " + e.transferSize + " bytes");
+        parts.push("body " + e.encodedBodySize + "/" + e.decodedBodySize + " bytes");
+        parts.push(Math.round(e.duration) + "ms");
+        return parts.join(", ");
+      } catch (err) {
+        return "timing error";
+      }
+    },
+
+    _relativeLogoUrl: function (url) {
+      var i = String(url || "").indexOf((this.name || "MMM-Scores") + "/logo/");
+      return i === -1 ? String(url || "") : String(url).slice(i);
     },
 
     _reportLogo: function (kind, src, detail) {
