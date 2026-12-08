@@ -275,6 +275,20 @@ test('logo route serves cached files and 404s unknown logos', async () => {
   assert.equal(ok.sendOptions && ok.sendOptions.dotfiles, 'allow');
   assert.deepEqual(urls, ['https://example.test/standard/ncaa/OSU.png']);
 
+  // Send failures: 404 before the headers go out, abort the response after.
+  const failEarly = respond();
+  failEarly.sendFile = (p, opts, cb) => cb(new Error('ENOENT'));
+  await helper._serveLogo({ params: { folder: 'ncaa', file: 'OSU.png' } }, failEarly);
+  assert.equal(failEarly.code, 404);
+  assert.equal(failEarly.ended, true);
+
+  const failLate = respond();
+  failLate.sendFile = (p, opts, cb) => { failLate.headersSent = true; cb(new Error('EIO')); };
+  failLate.destroy = (err) => { failLate.destroyedWith = err; };
+  await helper._serveLogo({ params: { folder: 'ncaa', file: 'OSU.png' } }, failLate);
+  assert.equal(failLate.destroyedWith && failLate.destroyedWith.message, 'EIO');
+  assert.equal(failLate.code, undefined);
+
   const missing = respond();
   await helper._serveLogo({ params: { folder: 'ncaa', file: 'ZZZ.png' } }, missing);
   assert.equal(missing.code, 404);
