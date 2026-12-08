@@ -252,7 +252,14 @@ module.exports = NodeHelper.create({
         return;
       }
       res.set("Cache-Control", "public, max-age=86400");
-      res.sendFile(logoPath);
+      // The cache lives in ".logo-cache", and Express 5 (MagicMirror 2.30+)
+      // refuses any path containing a dot-directory unless told otherwise, which
+      // turned every logo into a 404.
+      res.sendFile(logoPath, { dotfiles: "allow" }, (err) => {
+        if (!err) return;
+        console.warn("⚠️ Logo send failed:", err && err.message ? err.message : err);
+        if (!res.headersSent) res.status(404).end();
+      });
     } catch (e) {
       console.warn("⚠️ Logo request failed:", e && e.message ? e.message : e);
       res.status(404).end();
