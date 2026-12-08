@@ -274,6 +274,13 @@ module.exports = NodeHelper.create({
   },
 
   socketNotificationReceived(notification, payload) {
+    if (notification === "LOGO_DIAGNOSTIC") {
+      const p = payload || {};
+      const text = `MMM-Scores logo ${p.kind || "?"}${p.src ? " " + p.src : ""}: ${p.detail || ""} [league ${p.league || "?"}, page ${p.page || "?"}]`;
+      if (p.kind === "ok") console.log(`🖼️ ${text}`);
+      else console.warn(`⚠️ ${text}`);
+      return;
+    }
     if (notification === "INIT") {
       this.config = payload || {};
       this._logoCache = null; // pick up logoBaseUrl / logoCacheDays changes
