@@ -159,7 +159,7 @@ test('college headers, highlights and logo URLs', () => {
   inst._isSchedulePage = () => false;
   assert.equal(inst.getHeader(), 'NCAA FBS Scoreboard');
   assert.deepEqual(Array.from(inst._getHighlightedTeamsConfig()), ['OSU']);
-  assert.equal(inst.getLogoUrl('osu'), 'MMM-Scores/logo/ncaa/OSU.png');
+  assert.equal(inst.getLogoUrl('osu'), 'MMM-Scores/logo/ncaa/OSU.png?v=2');
 
   const bowls = createFrontend('ncaafbs_bowls');
   bowls._isSchedulePage = () => false;
@@ -174,22 +174,22 @@ test('college headers, highlights and logo URLs', () => {
 
 test('hosted logo file aliases', () => {
   const nba = createFrontend('nba');
-  assert.equal(nba.getLogoUrl('BKN'), 'MMM-Scores/logo/nba/BRK.png');
-  assert.equal(nba.getLogoUrl('WAS'), 'MMM-Scores/logo/nba/WSH.png');
+  assert.equal(nba.getLogoUrl('BKN'), 'MMM-Scores/logo/nba/BRK.png?v=2');
+  assert.equal(nba.getLogoUrl('WAS'), 'MMM-Scores/logo/nba/WSH.png?v=2');
   const mlb = createFrontend('mlb');
-  assert.equal(mlb.getLogoUrl('WAS'), 'MMM-Scores/logo/mlb/WSH.png');
-  assert.equal(mlb.getLogoUrl('COL'), 'MMM-Scores/logo/mlb/COL.png', 'Rockies keep the club logo');
+  assert.equal(mlb.getLogoUrl('WAS'), 'MMM-Scores/logo/mlb/WSH.png?v=2');
+  assert.equal(mlb.getLogoUrl('COL'), 'MMM-Scores/logo/mlb/COL.png?v=2', 'Rockies keep the club logo');
   // WBC countries use the shared "oly" flags, by name or by code.
   const wbc = createFrontend('wbc');
-  assert.equal(wbc.getLogoUrl('Chinese Taipei'), 'MMM-Scores/logo/oly/TPE.png');
-  assert.equal(wbc.getLogoUrl('Kingdom of the Netherlands'), 'MMM-Scores/logo/oly/NED.png');
-  assert.equal(wbc.getLogoUrl('Colombia'), 'MMM-Scores/logo/oly/COL.png');
-  assert.equal(wbc.getLogoUrl('JPN'), 'MMM-Scores/logo/oly/JPN.png');
-  assert.equal(wbc.getLogoUrl('TWN'), 'MMM-Scores/logo/oly/TPE.png');
-  assert.equal(wbc.getLogoUrl('USA'), 'MMM-Scores/logo/oly/USA.png');
-  assert.equal(wbc.getLogoUrl('NYY'), 'MMM-Scores/logo/mlb/NYY.png', 'MLB clubs in WBC exhibitions');
+  assert.equal(wbc.getLogoUrl('Chinese Taipei'), 'MMM-Scores/logo/oly/TPE.png?v=2');
+  assert.equal(wbc.getLogoUrl('Kingdom of the Netherlands'), 'MMM-Scores/logo/oly/NED.png?v=2');
+  assert.equal(wbc.getLogoUrl('Colombia'), 'MMM-Scores/logo/oly/COL.png?v=2');
+  assert.equal(wbc.getLogoUrl('JPN'), 'MMM-Scores/logo/oly/JPN.png?v=2');
+  assert.equal(wbc.getLogoUrl('TWN'), 'MMM-Scores/logo/oly/TPE.png?v=2');
+  assert.equal(wbc.getLogoUrl('USA'), 'MMM-Scores/logo/oly/USA.png?v=2');
+  assert.equal(wbc.getLogoUrl('NYY'), 'MMM-Scores/logo/mlb/NYY.png?v=2', 'MLB clubs in WBC exhibitions');
   const oly = createFrontend('worldcup');
-  assert.equal(oly.getLogoUrl('HAI'), 'MMM-Scores/logo/oly/HTI.png');
+  assert.equal(oly.getLogoUrl('HAI'), 'MMM-Scores/logo/oly/HTI.png?v=2');
 });
 
 test('college live card shows rank, record-free live status, feed crest and possession', () => {
@@ -254,7 +254,7 @@ test('college playoff screen draws the 12-team bracket with feed logos', () => {
   assert.deepEqual(labels, ['R1', 'QF', 'SF', 'Final', 'SF', 'QF', 'R1']);
   const logos = dom.findAll(screen, (n) => /^playoff-slot-logo/.test(n.className || '')).map((n) => n.src);
   assert.ok(logos.includes('https://logos.test/ORE.png'), 'feed crest used when present');
-  assert.ok(logos.includes('MMM-Scores/logo/ncaa/IND.png'), 'hosted logo otherwise');
+  assert.ok(logos.includes('MMM-Scores/logo/ncaa/IND.png?v=2'), 'hosted logo otherwise');
   const heading = dom.findAll(screen, (n) => n.className === 'playoff-series-heading')[0].innerText;
   assert.equal(heading, 'First Round');
 });

@@ -40,6 +40,6 @@ test('MLB All-Star abbreviations use existing dedicated AL and NL logo files', (
   const alLogoPath = moduleInstance.getLogoUrl('AL');
   const nlLogoPath = moduleInstance.getLogoUrl('NL');
 
-  assert.equal(alLogoPath, 'MMM-Scores/logo/mlb/AL.png');
-  assert.equal(nlLogoPath, 'MMM-Scores/logo/mlb/NL.png');
+  assert.equal(alLogoPath, 'MMM-Scores/logo/mlb/AL.png?v=2');
+  assert.equal(nlLogoPath, 'MMM-Scores/logo/mlb/NL.png?v=2');
 });

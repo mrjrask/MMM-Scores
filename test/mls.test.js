@@ -129,7 +129,7 @@ test('MLS header, highlights, and logo path', () => {
   inst._isSchedulePage = () => false;
   assert.equal(inst.getHeader(), 'MLS Scoreboard');
   assert.deepEqual(Array.from(inst._getHighlightedTeamsConfig()), ['CHI']);
-  assert.equal(inst.getLogoUrl('lafc'), 'MMM-Scores/logo/mls/LAFC.png');
+  assert.equal(inst.getLogoUrl('lafc'), 'MMM-Scores/logo/mls/LAFC.png?v=2');
 });
 
 test('MLS live card uses soccer clock and hosted logos', () => {
@@ -156,8 +156,8 @@ test('MLS live card uses soccer clock and hosted logos', () => {
 
   const logos = dom.findAll(card, (n) => n.className && /scoreboard-team-logo/.test(n.className));
   assert.equal(logos.length, 2);
-  assert.equal(logos[0].src, 'MMM-Scores/logo/mls/CHI.png');
-  assert.equal(logos[1].src, 'MMM-Scores/logo/mls/RBNY.png');
+  assert.equal(logos[0].src, 'MMM-Scores/logo/mls/CHI.png?v=2');
+  assert.equal(logos[1].src, 'MMM-Scores/logo/mls/RBNY.png?v=2');
 });
 
 test('every MLS logo alias points at a file in the hosted mls logo folder', () => {
@@ -168,7 +168,7 @@ test('every MLS logo alias points at a file in the hosted mls logo folder', () =
   const espnAbbrs = ['ATL', 'ATX', 'CHI', 'CIN', 'CLB', 'CLT', 'COL', 'DAL', 'DC', 'HOU', 'LA', 'LAFC', 'MIA', 'MIN',
     'MTL', 'NE', 'NSH', 'NY', 'NYC', 'ORL', 'PHI', 'POR', 'RSL', 'SD', 'SEA', 'SJ', 'SKC', 'STL', 'TOR', 'VAN'];
   for (const abbr of espnAbbrs.concat(['NYRB', 'LAG', 'AUS', 'MON', 'NER', 'KC', 'SLC', 'DCU'])) {
-    const file = decodeURIComponent(inst.getLogoUrl(abbr).split('/').pop());
+    const file = decodeURIComponent(inst.getLogoUrl(abbr).split('?')[0].split('/').pop());
     assert.ok(files.has(file), `${abbr} -> ${file} missing`);
   }
 });
