@@ -54,6 +54,7 @@ class LogoCache {
     this.missTtlMs = options.missTtlMs > 0 ? options.missTtlMs : 60 * 60 * 1000;
     this.errorTtlMs = options.errorTtlMs > 0 ? options.errorTtlMs : 60 * 1000;
     this.now = options.now || Date.now;
+    this.onError = typeof options.onError === "function" ? options.onError : null;
     this._inflight = new Map();
     this._backoffUntil = new Map();
   }
@@ -101,6 +102,10 @@ class LogoCache {
       return cachePath;
     } catch (error) {
       this._backoffUntil.set(key, this.now() + this.errorTtlMs);
+      if (this.onError) {
+        this.onError(`${key} could not be downloaded (${error && error.message ? error.message : error})` +
+          (state.exists ? "; serving the cached copy" : ""));
+      }
       if (state.exists) return cachePath;
       return null;
     }

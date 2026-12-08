@@ -273,30 +273,23 @@ test('logo route serves cached files and 404s unknown logos', async () => {
   });
   const respond = () => {
     const r = { headers: {}, status(code) { r.code = code; return r; }, set(k, v) { r.headers[k] = v; return r; },
-      end() { r.ended = true; }, sendFile(p, opts) { r.file = p; r.sendOptions = opts; } };
+      end(body) { r.ended = true; r.body = body; } };
     return r;
   };
 
   const ok = respond();
   await helper._serveLogo({ params: { folder: 'ncaa', file: 'OSU.png' } }, ok);
-  assert.equal(ok.file, path.resolve(__dirname, '..', dir, 'ncaa', 'OSU.png'));
-  // The default cache folder is ".logo-cache"; Express 5 404s dot-directories by default.
-  assert.equal(ok.sendOptions && ok.sendOptions.dotfiles, 'allow');
+  assert.equal(ok.code, 200);
+  assert.equal(ok.headers['Content-Type'], 'image/png');
+  assert.ok(Buffer.isBuffer(ok.body) && ok.body.equals(png), 'cached bytes are sent');
+  assert.ok(fs.existsSync(path.resolve(__dirname, '..', dir, 'ncaa', 'OSU.png')));
   assert.deepEqual(urls, ['https://example.test/standard/ncaa/OSU.png']);
 
-  // Send failures: 404 before the headers go out, abort the response after.
-  const failEarly = respond();
-  failEarly.sendFile = (p, opts, cb) => cb(new Error('ENOENT'));
-  await helper._serveLogo({ params: { folder: 'ncaa', file: 'OSU.png' } }, failEarly);
-  assert.equal(failEarly.code, 404);
-  assert.equal(failEarly.ended, true);
-
-  const failLate = respond();
-  failLate.sendFile = (p, opts, cb) => { failLate.headersSent = true; cb(new Error('EIO')); };
-  failLate.destroy = (err) => { failLate.destroyedWith = err; };
-  await helper._serveLogo({ params: { folder: 'ncaa', file: 'OSU.png' } }, failLate);
-  assert.equal(failLate.destroyedWith && failLate.destroyedWith.message, 'EIO');
-  assert.equal(failLate.code, undefined);
+  // Served from disk the second time, without another download.
+  const again = respond();
+  await helper._serveLogo({ params: { folder: 'ncaa', file: 'OSU.png' } }, again);
+  assert.equal(again.code, 200);
+  assert.equal(urls.length, 1);
 
   const missing = respond();
   await helper._serveLogo({ params: { folder: 'ncaa', file: 'ZZZ.png' } }, missing);
