@@ -97,3 +97,12 @@ test('rejects non-PNG bodies and server errors', async () => {
   assert.equal(await cache.resolve('mlb', 'BAD.png'), null);
   assert.equal(await cache.resolve('mlb', 'ERR.png'), null);
 });
+
+test('download failures are reported through onError', async () => {
+  const errors = [];
+  const url = 'https://example.test/standard/nhl/BOS.png';
+  const { cache } = makeCache({ [url]: new Error('ENOTFOUND raw.githubusercontent.com') }, { onError: (m) => errors.push(m) });
+  assert.equal(await cache.resolve('nhl', 'BOS.png'), null);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /nhl\/BOS\.png could not be downloaded \(ENOTFOUND raw\.githubusercontent\.com\)/);
+});

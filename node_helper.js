@@ -7,6 +7,7 @@ const https      = require("https");
 const { URL }    = require("url");
 const LeagueConfig = require("./shared-league-config");
 const ScoreboardNormalizer = require("./scoreboard-normalizer");
+const fs = require("fs");
 const path = require("path");
 const { LogoCache } = require("./logo-cache");
 const NFL_TEAM_ABBREVIATIONS = [
@@ -207,6 +208,8 @@ module.exports = NodeHelper.create({
     // from the shared logo repository on first use and is served from disk after.
     if (this.expressApp && typeof this.expressApp.get === "function") {
       this.expressApp.get("/MMM-Scores/logo/:folder/:file", (req, res) => this._serveLogo(req, res));
+    } else {
+      console.warn("⚠️ MMM-Scores: no web server available, team logos cannot be served.");
     }
   },
 
@@ -218,7 +221,8 @@ module.exports = NodeHelper.create({
         cacheDir: path.resolve(__dirname, cfg.logoCacheDir || ".logo-cache"),
         baseUrl: cfg.logoBaseUrl || undefined,
         ttlMs: Number.isFinite(days) && days > 0 ? days * 24 * 60 * 60 * 1000 : undefined,
-        download: (url) => this._downloadLogo(url)
+        download: (url) => this._downloadLogo(url),
+        onError: (message) => console.warn(`⚠️ MMM-Scores logo: ${message}`)
       });
     }
     return this._logoCache;
@@ -243,33 +247,25 @@ module.exports = NodeHelper.create({
   },
 
   async _serveLogo(req, res) {
+    const { folder, file } = req.params || {};
+    let buffer = null;
     try {
-      const { folder, file } = req.params || {};
       const logoPath = await this._getLogoCache().resolve(folder, file);
-      if (!logoPath) {
-        res.set("Cache-Control", "public, max-age=300");
-        res.status(404).end();
-        return;
-      }
-      res.set("Cache-Control", "public, max-age=86400");
-      // The cache lives in ".logo-cache", and Express 5 (MagicMirror 2.30+)
-      // refuses any path containing a dot-directory unless told otherwise, which
-      // turned every logo into a 404.
-      res.sendFile(logoPath, { dotfiles: "allow" }, (err) => {
-        if (!err) return;
-        console.warn("⚠️ Logo send failed:", err && err.message ? err.message : err);
-        // With a callback Express leaves error handling to us: a failure after
-        // the headers went out would otherwise leave a half-sent image open.
-        if (res.headersSent) {
-          if (typeof res.destroy === "function") res.destroy(err);
-        } else {
-          res.status(404).end();
-        }
-      });
+      // Read the cached PNG ourselves rather than res.sendFile: sendFile's path
+      // rules differ between Express 4 and 5 (Express 5 refuses the ".logo-cache"
+      // dot-directory, among others) and it failed silently.
+      if (logoPath) buffer = await fs.promises.readFile(logoPath);
     } catch (e) {
-      console.warn("⚠️ Logo request failed:", e && e.message ? e.message : e);
-      res.status(404).end();
+      console.warn(`⚠️ Logo ${folder}/${file} could not be read:`, e && e.message ? e.message : e);
     }
+    if (!buffer) {
+      res.set("Cache-Control", "public, max-age=300");
+      res.status(404).end();
+      return;
+    }
+    res.set("Content-Type", "image/png");
+    res.set("Cache-Control", "public, max-age=86400");
+    res.status(200).end(buffer);
   },
 
   stop() {
