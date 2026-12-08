@@ -258,7 +258,13 @@ module.exports = NodeHelper.create({
       res.sendFile(logoPath, { dotfiles: "allow" }, (err) => {
         if (!err) return;
         console.warn("⚠️ Logo send failed:", err && err.message ? err.message : err);
-        if (!res.headersSent) res.status(404).end();
+        // With a callback Express leaves error handling to us: a failure after
+        // the headers went out would otherwise leave a half-sent image open.
+        if (res.headersSent) {
+          if (typeof res.destroy === "function") res.destroy(err);
+        } else {
+          res.status(404).end();
+        }
       });
     } catch (e) {
       console.warn("⚠️ Logo request failed:", e && e.message ? e.message : e);
