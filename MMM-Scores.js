@@ -122,27 +122,14 @@
     oly: { ALG: "DZA", HAI: "HTI" }
   };
 
-  var MLB_LOGO_FILE_ALIASES = {
-    "AUS": "Australia",
-    "BRA": "Brazil",
-    "CAN": "Canada",
-    "CUB": "Cuba",
-    "CZE": "Czech Republic",
-    "DOM": "Dominican Republic",
-    "GBR": "Great Britain",
-    "ISR": "Israel",
-    "ITA": "Italy",
-    "JPN": "Japan",
-    "KOR": "South Korea",
-    "MEX": "Mexico",
-    "NCA": "Nicaragua",
-    "NED": "Kingdom of the Netherlands",
-    "PAN": "Panama",
-    "PUR": "Puerto Rico",
-    "TPE": "Chinese Taipei",
-    "TWN": "Chinese Taipei",
-    "USA": "United States",
-    "VEN": "Venezuela"
+  // WBC teams use IOC country codes, the same names the shared logo repository's
+  // "oly" flag folder uses, so they show that folder's flags. Keyed by every code
+  // the feeds use for a country; the value is the "oly" file name.
+  var WBC_FLAG_CODES = {
+    AUS: "AUS", BRA: "BRA", CAN: "CAN", COL: "COL", CUB: "CUB", CZE: "CZE",
+    DOM: "DOM", GBR: "GBR", ISR: "ISR", ITA: "ITA", JPN: "JPN", KOR: "KOR",
+    MEX: "MEX", NCA: "NCA", NED: "NED", PAN: "PAN", PUR: "PUR", TPE: "TPE",
+    TWN: "TPE", USA: "USA", VEN: "VEN"
   };
 
 
@@ -3632,7 +3619,25 @@
       if (this._isCollegeFootballLeague(league)) return this._logoUrl("ncaa", upper);
       if (league === "nba") return this._logoUrl("nba", upper);
       var mlbLogoRaw = String(abbr || "").trim();
-      return this._logoUrl("mlb", MLB_LOGO_FILE_ALIASES[mlbLogoRaw.toUpperCase()] || mlbLogoRaw);
+      var flag = this._wbcFlagCode(mlbLogoRaw);
+      if (flag) return this._logoUrl("oly", flag);
+      return this._logoUrl("mlb", mlbLogoRaw);
+    },
+
+    // The "oly" flag file for a WBC country given as a name ("Chinese Taipei") or
+    // a code ("JPN"), or "" for anything else. A code that is also an MLB club's
+    // (COL: Colombia / Rockies) stays the club's; Colombia's rows carry its name.
+    _wbcFlagCode: function (value) {
+      var raw = String(value || "").trim();
+      if (!raw) return "";
+      var byName = MLB_INTERNATIONAL_ABBREVIATIONS_BY_COUNTRY_NAME[raw.toLowerCase()];
+      if (byName) return WBC_FLAG_CODES[byName] || byName;
+      var code = raw.toUpperCase();
+      if (!WBC_FLAG_CODES[code]) return "";
+      for (var team in MLB_ABBREVIATIONS) {
+        if (Object.prototype.hasOwnProperty.call(MLB_ABBREVIATIONS, team) && MLB_ABBREVIATIONS[team] === code) return "";
+      }
+      return WBC_FLAG_CODES[code];
     }
   });
 })();
