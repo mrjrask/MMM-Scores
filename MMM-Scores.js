@@ -1733,6 +1733,7 @@
       for (var i = 0; i < teams.length; i++) {
         var logo = document.createElement("img");
         logo.className = "bye-week-logo";
+        this._watchLogo(logo);
         logo.src = this.getLogoUrl(teams[i]);
         logo.alt = teams[i];
         logo.title = teams[i];
@@ -1834,6 +1835,7 @@
 
         var logo = document.createElement("img");
         logo.className = "scoreboard-team-logo";
+        this._watchLogo(logo);
         if (rowData.logoUrl) {
           logo.src = rowData.logoUrl;
         } else if (logoAbbr) {
@@ -3154,6 +3156,60 @@
       return (this.name || "MMM-Scores") + "/logo/" + folder + "/" + encodeURIComponent(name) + ".png";
     },
 
+    // Diagnostics for logos that load in the page but then disappear: each
+    // problem is reported once per URL to the node helper, which writes it to
+    // the MagicMirror log (pm2 logs). A failed image is re-requested so the
+    // report carries the HTTP status and content type the browser received.
+    _watchLogo: function (img) {
+      if (!img || typeof img.addEventListener !== "function") return;
+      var self = this;
+      img.addEventListener("error", function () {
+        var src = img.currentSrc || img.src || "";
+        if (!src || typeof fetch !== "function") {
+          self._reportLogo("failed", src, "no further detail");
+          return;
+        }
+        fetch(src, { cache: "no-store" }).then(function (res) {
+          return res.arrayBuffer().then(function (body) {
+            self._reportLogo("failed", src, "refetch HTTP " + res.status + ", " +
+              (res.headers.get("content-type") || "no content-type") + ", " + body.byteLength + " bytes");
+          });
+        }).catch(function (e) {
+          self._reportLogo("failed", src, "refetch error: " + (e && e.message ? e.message : e));
+        });
+      });
+      img.addEventListener("load", function () {
+        setTimeout(function () {
+          if (!img.isConnected || typeof window === "undefined" || !window.getComputedStyle) return;
+          var src = img.currentSrc || img.src || "";
+          var style = window.getComputedStyle(img);
+          var rect = img.getBoundingClientRect();
+          var why = [];
+          if (style.display === "none") why.push("display:none");
+          if (style.visibility === "hidden") why.push("visibility:hidden");
+          if (parseFloat(style.opacity) === 0) why.push("opacity:0");
+          if (!rect.width || !rect.height) why.push("rendered " + rect.width + "x" + rect.height);
+          if (img.classList.contains("logo-missing")) why.push("marked logo-missing");
+          if (why.length) self._reportLogo("hidden", src, why.join(", ") + "; natural " + img.naturalWidth + "x" + img.naturalHeight);
+          else self._reportLogo("ok", "", "first logo displayed: " + src);
+        }, 1500);
+      });
+    },
+
+    _reportLogo: function (kind, src, detail) {
+      if (!this._logoReports) this._logoReports = {};
+      var key = kind + " " + src;
+      if (this._logoReports[key]) return;
+      this._logoReports[key] = true;
+      this.sendSocketNotification("LOGO_DIAGNOSTIC", {
+        kind: kind,
+        src: src,
+        detail: detail,
+        league: this._getLeague(),
+        page: (typeof location !== "undefined") ? location.href : ""
+      });
+    },
+
     _mlsLogoFile: function (abbr) {
       var mlsAbbr = String(abbr || "").trim().toUpperCase();
       return MLS_LOGO_FILE_ALIASES[mlsAbbr] || mlsAbbr;
@@ -3356,6 +3412,7 @@
       if (logoUrl) {
         var img = document.createElement("img");
         img.className = "playoff-slot-logo";
+        this._watchLogo(img);
         img.src = logoUrl;
         if (dimmed) img.classList.add("playoff-dim-logo");
         row.appendChild(img);
@@ -3394,6 +3451,7 @@
       if (logoCode) {
         var img = document.createElement("img");
         img.className = "playoff-marker-logo";
+        this._watchLogo(img);
         img.src = this._playoffLogoUrl(sport, logoCode, bracket);
         marker.appendChild(img);
       } else if (labelText) {
@@ -3575,6 +3633,7 @@
       if (logoUrl) {
         logoEl = document.createElement("img");
         logoEl.className = "playoff-series-logo";
+        this._watchLogo(logoEl);
         logoEl.src = logoUrl;
         if (dimmed) logoEl.classList.add("playoff-dim-logo");
       } else {
