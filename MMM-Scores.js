@@ -115,6 +115,9 @@
     SEA: "SEA", STL: "STL", VAN: "VAN", TOR: "TOR"
   };
 
+  // Bump to make every browser fetch logos afresh (see _logoUrl).
+  var LOGO_URL_VERSION = "2";
+
   // Abbreviations whose file in the shared logo repository has a different name.
   var LOGO_FILE_ALIASES = {
     mlb: { WAS: "WSH" },
@@ -3153,7 +3156,9 @@
       var aliases = LOGO_FILE_ALIASES[folder];
       var name = String(file || "").trim();
       if (aliases && aliases[name.toUpperCase()]) name = aliases[name.toUpperCase()];
-      var url = (this.name || "MMM-Scores") + "/logo/" + folder + "/" + encodeURIComponent(name) + ".png";
+      // The version suffix keeps browsers away from anything cached for these URLs
+      // by older releases, which sent "not found" pages marked cacheable for a day.
+      var url = (this.name || "MMM-Scores") + "/logo/" + folder + "/" + encodeURIComponent(name) + ".png?v=" + LOGO_URL_VERSION;
       // A logo that only loaded after a retry keeps using the URL that worked.
       return (this._logoRetryUrls && this._logoRetryUrls[url]) || url;
     },
