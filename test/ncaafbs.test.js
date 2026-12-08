@@ -178,7 +178,16 @@ test('hosted logo file aliases', () => {
   assert.equal(nba.getLogoUrl('WAS'), 'MMM-Scores/logo/nba/WSH.png');
   const mlb = createFrontend('mlb');
   assert.equal(mlb.getLogoUrl('WAS'), 'MMM-Scores/logo/mlb/WSH.png');
-  assert.equal(mlb.getLogoUrl('Chinese Taipei'), 'MMM-Scores/logo/mlb/Chinese%20Taipei.png');
+  assert.equal(mlb.getLogoUrl('COL'), 'MMM-Scores/logo/mlb/COL.png', 'Rockies keep the club logo');
+  // WBC countries use the shared "oly" flags, by name or by code.
+  const wbc = createFrontend('wbc');
+  assert.equal(wbc.getLogoUrl('Chinese Taipei'), 'MMM-Scores/logo/oly/TPE.png');
+  assert.equal(wbc.getLogoUrl('Kingdom of the Netherlands'), 'MMM-Scores/logo/oly/NED.png');
+  assert.equal(wbc.getLogoUrl('Colombia'), 'MMM-Scores/logo/oly/COL.png');
+  assert.equal(wbc.getLogoUrl('JPN'), 'MMM-Scores/logo/oly/JPN.png');
+  assert.equal(wbc.getLogoUrl('TWN'), 'MMM-Scores/logo/oly/TPE.png');
+  assert.equal(wbc.getLogoUrl('USA'), 'MMM-Scores/logo/oly/USA.png');
+  assert.equal(wbc.getLogoUrl('NYY'), 'MMM-Scores/logo/mlb/NYY.png', 'MLB clubs in WBC exhibitions');
   const oly = createFrontend('worldcup');
   assert.equal(oly.getLogoUrl('HAI'), 'MMM-Scores/logo/oly/HTI.png');
 });
