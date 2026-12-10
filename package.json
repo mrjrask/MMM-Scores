@@ -21,7 +21,6 @@
   },
   "homepage": "https://github.com/mrjrask/MMM-Scores#readme",
   "dependencies": {
-    "cheerio": "^1.2.0",
     "moment": "^2.29.0"
   },
   "devDependencies": {
