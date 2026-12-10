@@ -28,11 +28,12 @@
 var STANDINGS_URL = "https://site.api.espn.com/apis/v2/sports/soccer/usa.1/standings";
 var SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard";
 
-// Playoff window: the regular season ends in October and MLS Cup is played
-// in early December. The window starts early enough to include Decision Day,
-// which is used to tell late regular-season matches from playoff matches.
-var WINDOW_START_MMDD = "1001";
-var WINDOW_END_MMDD = "1231";
+// Playoff window, fetched one month at a time: ESPN's usa.1 scoreboard rejects
+// a YYYYMMDD-YYYYMMDD range with HTTP 400 but accepts a YYYYMM month. The
+// regular season ends in October or November (later in World Cup years) and
+// MLS Cup is played in December; October also covers Decision Day, which the
+// date fallback uses when events carry no season slug.
+var WINDOW_MONTHS = ["10", "11", "12"];
 
 // Round One position by the higher seed: 1 v 8/9 -> 0, 4 v 5 -> 1, 3 v 6 -> 2, 2 v 7 -> 3,
 // so semifinals pair positions (0,1) and (2,3) like the NHL/NBA brackets.
@@ -158,7 +159,7 @@ function explicitPhase(event) {
   var season = (event && event.season) || {};
   var comp = (event && event.competitions && event.competitions[0]) || {};
   var slug = String(season.slug || "").toLowerCase();
-  if (/post|playoff/.test(slug)) return "post";
+  if (/post|playoff|mls-cup/.test(slug)) return "post";
   if (/regular/.test(slug)) return "regular";
   if (toNumberOrNull(season.type) === 3) return "post";
   var notes = (Array.isArray(comp.notes) ? comp.notes : []).map(function (n) { return n && n.headline; });
@@ -419,9 +420,21 @@ async function fetchMlsPlayoffs(deps) {
     throw new Error("MLS postseason fetch failed: standings had no usable conference tables");
   }
 
-  var scoreboardUrl = SCOREBOARD_URL + "?dates=" + season + WINDOW_START_MMDD + "-" + season + WINDOW_END_MMDD + "&limit=500";
-  var scoreboard = await fetchJson(scoreboardUrl, {}, "MLS playoff matches");
-  var events = (scoreboard && Array.isArray(scoreboard.events)) ? scoreboard.events : [];
+  var monthly = await Promise.all(WINDOW_MONTHS.map(function (month) {
+    var url = SCOREBOARD_URL + "?dates=" + season + month + "&limit=500";
+    return fetchJson(url, {}, "MLS playoff matches " + season + "-" + month);
+  }));
+  var seen = {};
+  var events = [];
+  monthly.forEach(function (scoreboard) {
+    var list = (scoreboard && Array.isArray(scoreboard.events)) ? scoreboard.events : [];
+    list.forEach(function (event) {
+      var id = event && event.id;
+      if (id != null && seen[id]) return;
+      if (id != null) seen[id] = true;
+      events.push(event);
+    });
+  });
   var matches = playoffMatches(events.map(matchFromEvent).filter(Boolean));
 
   return buildMlsPlayoffs(seedsInfo, matches, season);
