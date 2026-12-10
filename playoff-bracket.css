@@ -32,8 +32,8 @@
 }
 
 .playoff-screen {
-  /* --playoff-width is set inline by MMM-Scores.js (3.5 NFL cells, capped). */
-  --row-h: calc(var(--playoff-width, 595px) / 7 * 0.45);
+  /* --playoff-width is set inline by MMM-Scores.js (3 NFL cells, capped). */
+  --row-h: calc(var(--playoff-width, 534px) / 7 * 0.45);
   --playoff-series-scale: 0.9;
   max-width: 100%;
   margin: 0 auto;
