@@ -138,7 +138,8 @@ test('playoff screen fetch is cached and sent as ncaafbs_playoffs', async () => 
   });
   await helper._fetchLeagueGames('ncaafbs_playoffs');
   await helper._fetchLeagueGames('ncaafbs_playoffs');
-  assert.equal(calls, 2, 'second poll is served from the playoff cache');
+  assert.equal(calls, 3, 'rankings and two months are fetched once; second poll uses the cache');
+  assert.equal(sent[0].extras.playoffs.series.length, 1, 'overlapping monthly events are deduplicated');
   assert.equal(sent[0].league, 'ncaafbs_playoffs');
   assert.deepEqual(sent[0].games, []);
   assert.equal(sent[0].extras.playoffs.series[0].winner, 'ORE');
@@ -299,3 +300,4 @@ test('logo route serves cached files and 404s unknown logos', async () => {
   await helper._serveLogo({ params: { folder: 'weather', file: 'x.png' } }, bad);
   assert.equal(bad.code, 404);
 });
+

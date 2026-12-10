@@ -155,12 +155,15 @@ test('fetch reads rankings and the postseason window, tolerating a rankings fail
   const fetchJson = async (url) => {
     requested.push(url);
     if (/rankings/.test(url)) throw new Error('rankings down');
-    return { events };
+    return { events: url.includes('dates=202612') ? events : [] };
   };
   const data = await Cfp.fetchNcaafbsPlayoffs({ fetchJson, now: new Date(2026, 11, 20) });
-  assert.ok(requested.some((u) => u.includes('dates=20261201-20270131') && u.includes('groups=80')));
+  assert.ok(requested.some((u) => u.includes('dates=202612') && u.includes('groups=80')));
+  assert.ok(requested.some((u) => u.includes('dates=202701') && u.includes('groups=80')));
+  assert.ok(requested.every((u) => !u.includes('1201-')));
   assert.equal(data.series.length, 1);
   assert.equal(data.seeds.ORE, 5);
 
   await assert.rejects(() => Cfp.fetchNcaafbsPlayoffs({ fetchJson: async () => { throw new Error('boom'); }, now: new Date(2026, 11, 20) }), /boom/);
 });
+

@@ -258,10 +258,25 @@ async function fetchNcaafbsPlayoffs(deps) {
   var fetchJson = deps.fetchJson;
   var season = resolveSeason(deps.now);
 
-  var scoreboardUrl = SCOREBOARD_URL + "?groups=80&limit=300&dates=" + season + "1201-" + (season + 1) + "0131";
+  // ESPN rejects the cross-month date range; query each postseason month.
+  var scoreboardUrls = [season + "12", (season + 1) + "01"].map(function (month) {
+    return SCOREBOARD_URL + "?groups=80&limit=300&dates=" + month;
+  });
   var settled = await Promise.allSettled([
     fetchJson(RANKINGS_URL, {}, "College Football Playoff rankings"),
-    fetchJson(scoreboardUrl, {}, "College Football Playoff games")
+    Promise.all(scoreboardUrls.map(function (url) {
+      return fetchJson(url, {}, "College Football Playoff games");
+    })).then(function (feeds) {
+      var seen = {};
+      return { events: feeds.reduce(function (events, feed) {
+        return events.concat(feed && Array.isArray(feed.events) ? feed.events : []);
+      }, []).filter(function (event) {
+        if (!event || !event.id) return !!event;
+        if (seen[event.id]) return false;
+        seen[event.id] = true;
+        return true;
+      }) };
+    })
   ]);
 
   // Rankings only supply the projection; the games alone still draw a bracket.
@@ -291,3 +306,4 @@ module.exports = {
   gameFromEvent: gameFromEvent,
   buildNcaafbsPlayoffs: buildNcaafbsPlayoffs
 };
+

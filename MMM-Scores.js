@@ -1047,6 +1047,13 @@
 
     _scheduleRotate: function () {
       var delay = this._asPositiveInt(this.config.rotateIntervalScores, 15 * 1000);
+      var league = this._getLeague();
+      var schedule = this.scheduleGamesByLeague && this.scheduleGamesByLeague[league];
+      if (this.loadedGames && !this._isPlayoffLeague(league) &&
+          (!this.games || this.games.length === 0) &&
+          (!Array.isArray(schedule) || schedule.length === 0)) {
+        delay = Math.max(1, Math.round(delay * 0.6));
+      }
 
       var self = this;
       clearTimeout(this.rotateTimer);
@@ -3698,3 +3705,4 @@
     }
   });
 })();
+
