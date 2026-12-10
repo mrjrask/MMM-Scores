@@ -6,7 +6,6 @@ test('score fetches do not overlap when a provider is slow', async () => {
   const originalLoad = Module._load;
   Module._load = function(request, parent, isMain) {
     if (request === 'node_helper') return { create: (definition) => definition };
-    if (request === 'cheerio') return {};
     return originalLoad.call(this, request, parent, isMain);
   };
   let helper;

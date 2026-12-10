@@ -63,8 +63,8 @@ test('a playoff league produces a bracket and series list with the right slot/ro
 
   // 2 WC + 2 DS + 1 LCS + 1 WS + 1 LCS + 2 DS + 2 WC = 11 slot boxes.
   assert.equal(findAllExact(screen, 'playoff-slot').length, 11);
-  // 2 real AL series + 2 seed-derived NL placeholders.
-  assert.equal(findAllExact(screen, 'playoff-series-row').length, 4);
+  // 2 real AL series + 2 seed-derived NL placeholders, one scoreboard card each.
+  assert.equal(dom.findAll(screen, (n) => n.classList.contains('playoff-series-card')).length, 4);
 });
 
 test('no playoff data yields a "No postseason data" message', () => {
@@ -82,28 +82,56 @@ function baseClasses(node) {
   return node.className.split(' ')[0];
 }
 
-test('series list team layout: seed sits outermost, wins sit against the dash (spec §7.3)', () => {
+function seriesCards(screen) {
+  return dom.findAll(screen, (n) => n.classList.contains('playoff-series-card'));
+}
+
+function cardRows(card) {
+  return dom.findAll(card, (n) => n.classList.contains('scoreboard-row'));
+}
+
+function rowPart(row, className) {
+  return dom.findAll(row, (n) => n.classList.contains(className))[0];
+}
+
+test('series list uses scoreboard cards: status on top, logo, seed, abbr and series wins per team', () => {
   const definition = loadModuleDefinition();
   const instance = createInstance(definition, { currentExtras: { playoffs: mlbFixture } });
 
   const screen = instance._buildPlayoffScreen('mlb_playoffs');
-  const seriesRows = findAllExact(screen, 'playoff-series-row');
-  const decidedRow = seriesRows[0]; // BAL(4) 0 - 2 KC(5), KC won; BAL is the loser
+  const cards = seriesCards(screen);
+  const decided = cards[0]; // BAL(4) 0 - 2 KC(5), KC won
+  assert.ok(decided.classList.contains('scoreboard-card'));
+  assert.ok(decided.classList.contains('is-final'));
+  assert.equal(rowPart(decided, 'scoreboard-status').textContent, 'Royals win 2-0');
 
-  const topTeam = decidedRow.children[0].children[0]; // playoff-series-team-top
-  const bottomTeam = decidedRow.children[0].children[2]; // playoff-series-team-bottom
+  const [bal, kc] = cardRows(decided);
+  const team = rowPart(bal, 'scoreboard-team');
+  assert.deepEqual(team.children.map(baseClasses), ['scoreboard-team-logo', 'scoreboard-team-rank', 'scoreboard-team-abbr', 'scoreboard-team-total']);
+  assert.equal(rowPart(bal, 'scoreboard-team-logo').src, 'MMM-Scores/logo/mlb/BAL.png?v=2');
+  assert.equal(rowPart(bal, 'scoreboard-team-rank').textContent, '4');
+  assert.equal(rowPart(bal, 'scoreboard-team-abbr').textContent, 'BAL');
+  assert.equal(rowPart(bal, 'scoreboard-team-total').textContent, '0');
+  assert.equal(rowPart(kc, 'scoreboard-team-total').textContent, '2');
+  assert.ok(bal.classList.contains('loser'), 'BAL lost, so its row is dimmed like a scoreboard loser');
+  assert.ok(!kc.classList.contains('loser'));
 
-  // Top (left) team: seed, logo, wins - wins sits against the dash.
-  assert.deepEqual(topTeam.children.map(baseClasses), ['playoff-seed', 'playoff-series-logo', 'playoff-series-wins']);
-  assert.equal(topTeam.children[0].innerText, '(4)');
-  assert.equal(topTeam.children[2].innerText, 0);
-  assert.ok(topTeam.children[1].className.includes('playoff-dim-logo'), 'BAL lost, so its logo should be dimmed');
+  const live = cards[1]; // HOU 1 - 1 DET, live
+  assert.ok(live.classList.contains('is-live'));
+  assert.ok(rowPart(live, 'scoreboard-status').classList.contains('live'));
+  assert.ok(rowPart(live, 'scoreboard-team-total').classList.contains('live'));
+});
 
-  // Bottom (right) team: wins, logo, seed - the mirror image.
-  assert.deepEqual(bottomTeam.children.map(baseClasses), ['playoff-series-wins', 'playoff-series-logo', 'playoff-seed']);
-  assert.equal(bottomTeam.children[2].innerText, '(5)');
-  assert.equal(bottomTeam.children[0].innerText, 2);
-  assert.ok(!bottomTeam.children[1].className.includes('playoff-dim-logo'), 'KC won, so its logo should not be dimmed');
+test('a projected series card is a preview card with no wins', () => {
+  const definition = loadModuleDefinition();
+  const instance = createInstance(definition, { currentExtras: { playoffs: mlbFixture } });
+
+  const projected = seriesCards(instance._buildPlayoffScreen('mlb_playoffs'))[2]; // NL seed-derived matchup
+  assert.ok(projected.classList.contains('is-preview'));
+  assert.equal(rowPart(projected, 'scoreboard-status').textContent, 'Projected');
+  for (const row of cardRows(projected)) {
+    assert.equal(rowPart(row, 'scoreboard-team-total').textContent, '');
+  }
 });
 
 test('bracket slot rows order seed, logo, then right-aligned wins', () => {
@@ -173,6 +201,6 @@ test('MLS playoff screen renders the 16-team bracket with MLS logos and a single
 
   const heading = findAllExact(screen, 'playoff-series-heading')[0].innerText;
   assert.equal(heading, 'Conference Semifinals');
-  const statuses = dom.findAll(screen, (n) => /playoff-series-status/.test(n.className || '')).map((n) => n.innerText);
+  const statuses = dom.findAll(screen, (n) => n.classList.contains('scoreboard-status')).map((n) => n.textContent);
   assert.ok(statuses.includes('Orlando win 1-1 (4-2 PK)'));
 });

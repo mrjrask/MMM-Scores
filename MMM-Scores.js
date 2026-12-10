@@ -1834,7 +1834,9 @@
         team.className = "scoreboard-team";
 
         var abbr = rowData.abbr || "";
-        var logoAbbr = rowData.logoAbbr || abbr;
+        // noAbbrLogo: use only rowData.logoUrl, never a logo looked up from the
+        // abbreviation (the playoff cards' logos come from other folders).
+        var logoAbbr = rowData.noAbbrLogo ? "" : (rowData.logoAbbr || abbr);
 
         var logo = document.createElement("img");
         logo.className = "scoreboard-team-logo";
@@ -3601,6 +3603,10 @@
       return wrap;
     },
 
+    // The series list under the bracket: one scoreboard card per series, built
+    // with the same _createScoreboardCard the score screens use so the two
+    // read as one design (status line on top, logo / seed / abbreviation and
+    // a big right-aligned number per team, loser dimmed, live in gold).
     _buildPlayoffSeriesList: function (Lib, sport, view) {
       var container = document.createElement("div");
       container.className = "playoff-series-list";
@@ -3613,121 +3619,51 @@
       var tz = (this.config && this.config.timeZone) || "America/Chicago";
       var bracket = view.bracket;
 
-      view.seriesList.forEach(function (slot, idx) {
-        if (idx > 0) {
-          var sep = document.createElement("div");
-          sep.className = "playoff-series-sep";
-          // A hidden copy of the heading lets the separator size itself to the
-          // title text (the CSS adds a little horizontal padding so the line
-          // ends up just slightly wider than the heading).
-          var fill = document.createElement("span");
-          fill.className = "playoff-series-sep-fill";
-          fill.textContent = view.heading;
-          sep.appendChild(fill);
-          container.appendChild(sep);
-        }
-        container.appendChild(this._buildPlayoffSeriesRow(Lib, sport, bracket, slot, tz));
+      var grid = document.createElement("div");
+      grid.className = "playoff-series-grid";
+      view.seriesList.forEach(function (slot) {
+        grid.appendChild(this._buildPlayoffSeriesCard(Lib, sport, bracket, slot, tz));
       }, this);
+      container.appendChild(grid);
 
       return container;
     },
 
-    _buildPlayoffSeriesRow: function (Lib, sport, bracket, slot, tz) {
-      var row = document.createElement("div");
-      row.className = "playoff-series-row";
-
-      var teamsRow = document.createElement("div");
-      teamsRow.className = "playoff-series-teams";
-
-      var hasSeries = !!slot.series;
+    _buildPlayoffSeriesCard: function (Lib, sport, bracket, slot, tz) {
+      var series = slot.series;
       var decided = !!slot.winner;
-      var live = hasSeries && !!slot.series.live;
+      var live = !!(series && series.live);
+      var status = Lib.seriesStatus(series, bracket.names, tz);
 
-      teamsRow.appendChild(this._buildPlayoffSeriesTeam(
-        bracket, sport, slot.teams[0], hasSeries ? slot.wins[0] : null,
-        decided && slot.winner !== slot.teams[0], live, "top"
-      ));
+      var cardClasses = ["playoff-series-card"];
+      if (live) cardClasses.push("is-live");
+      else if (decided) cardClasses.push("is-final");
+      else if (!series || status.cls === "dim") cardClasses.push("is-preview");
 
-      var dash = document.createElement("div");
-      dash.className = "playoff-series-dash";
-      dash.innerText = "•••";
-      teamsRow.appendChild(dash);
-
-      teamsRow.appendChild(this._buildPlayoffSeriesTeam(
-        bracket, sport, slot.teams[1], hasSeries ? slot.wins[1] : null,
-        decided && slot.winner !== slot.teams[1], live, "bottom"
-      ));
-
-      row.appendChild(teamsRow);
-
-      var status = Lib.seriesStatus(slot.series, bracket.names, tz);
-      var statusEl = document.createElement("div");
-      statusEl.className = "playoff-series-status playoff-status-" + status.cls;
-      statusEl.innerText = status.text;
-      row.appendChild(statusEl);
-
-      return row;
-    },
-
-    _buildPlayoffSeriesTeam: function (bracket, sport, code, wins, dimmed, live, side) {
-      var wrap = document.createElement("div");
-      wrap.className = "playoff-series-team playoff-series-team-" + side;
-      if (dimmed) wrap.classList.add("playoff-dim");
-
-      if (!code) {
-        var tbd = document.createElement("span");
-        tbd.className = "playoff-tbd";
-        tbd.innerText = "TBD";
-        wrap.appendChild(tbd);
-        return wrap;
+      var rows = [];
+      for (var i = 0; i < 2; i++) {
+        var code = slot.teams[i];
+        var wins = series ? slot.wins[i] : null;
+        rows.push({
+          type: i === 0 ? "away" : "home",
+          abbr: code || "TBD",
+          logoUrl: code ? this._playoffLogoUrl(sport, code, bracket) : null,
+          noAbbrLogo: true,
+          rank: this._playoffSeedLabel(bracket, code),
+          isLoser: decided && !!code && slot.winner !== code,
+          total: wins
+        });
       }
 
-      var winsEl = null;
-      if (wins != null) {
-        winsEl = document.createElement("span");
-        winsEl.className = "playoff-series-wins";
-        if (live) winsEl.classList.add("playoff-live");
-        winsEl.innerText = wins;
-      }
-
-      var logoUrl = this._playoffLogoUrl(sport, code, bracket);
-      var logoEl;
-      if (logoUrl) {
-        logoEl = document.createElement("img");
-        logoEl.className = "playoff-series-logo";
-        this._watchLogo(logoEl);
-        logoEl.src = logoUrl;
-        if (dimmed) logoEl.classList.add("playoff-dim-logo");
-      } else {
-        logoEl = document.createElement("span");
-        logoEl.className = "playoff-series-code";
-        logoEl.innerText = code;
-      }
-
-      var seed = this._playoffSeedLabel(bracket, code);
-      var seedEl = null;
-      if (seed != null) {
-        seedEl = document.createElement("span");
-        seedEl.className = "playoff-seed";
-        seedEl.innerText = "(" + seed + ")";
-      }
-
-      // Top team's box is right-aligned against the dash, bottom team's is
-      // left-aligned against it (spec §7.3), so in DOM order (which flex
-      // preserves regardless of justify-content) the element nearest the
-      // dash must be listed last for "top" and first for "bottom": wins sits
-      // against the dash, with the seed outermost at the far edge.
-      if (side === "top") {
-        if (seedEl) wrap.appendChild(seedEl);
-        wrap.appendChild(logoEl);
-        if (winsEl) wrap.appendChild(winsEl);
-      } else {
-        if (winsEl) wrap.appendChild(winsEl);
-        wrap.appendChild(logoEl);
-        if (seedEl) wrap.appendChild(seedEl);
-      }
-
-      return wrap;
+      return this._createScoreboardCard({
+        league: sport + "_playoffs",
+        live: live,
+        showValues: true,
+        statusText: status.text,
+        metricLabels: [],
+        rows: rows,
+        cardClasses: cardClasses
+      });
     },
 
     getLogoUrl: function (abbr) {

@@ -34,7 +34,6 @@
 .playoff-screen {
   /* --playoff-width is set inline by MMM-Scores.js (3 NFL cells, capped). */
   --row-h: calc(var(--playoff-width, 534px) / 7 * 0.45);
-  --playoff-series-scale: 0.9;
   max-width: 100%;
   margin: 0 auto;
   box-sizing: border-box;
@@ -144,7 +143,6 @@
 }
 
 .playoff-slot-logo,
-.playoff-series-logo,
 .playoff-marker-logo {
   object-fit: contain;
 }
@@ -170,8 +168,7 @@
   flex: 0 0 auto;
 }
 
-.playoff-slot-wins.playoff-live,
-.playoff-series-wins.playoff-live {
+.playoff-slot-wins.playoff-live {
   color: var(--playoff-live);
 }
 
@@ -250,109 +247,41 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding: 0 0 calc(var(--box-scale) * 4px);
+  padding: 0 0 calc(var(--box-scale) * 8px);
 }
 
-.playoff-series-row {
+/* One scoreboard card per series (built by _createScoreboardCard, so all of
+   its look comes from MMM-Scores.css). Two cards to a row, sharing the
+   screen's width the way the score screens' matrix cells do; an odd last
+   card is centred. */
+.playoff-series-grid {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--box-scale) * 4px * var(--playoff-series-scale));
-  padding: calc(var(--box-scale) * 5px * var(--playoff-series-scale)) 0;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--matrix-gap);
 }
 
-/* The separator is sized by a hidden copy of the heading text (see
-   .playoff-series-sep-fill); the horizontal padding widens the line just
-   slightly beyond the title text. */
-.playoff-series-sep {
-  align-self: center;
-  width: fit-content;
-  max-width: 100%;
-  height: var(--playoff-line-w);
-  padding: 0 calc(var(--box-scale) * 10px);
-  background: var(--playoff-separator);
-  overflow: hidden;
+.playoff-series-grid > .scoreboard-card.playoff-series-card {
+  width: calc((100% - var(--matrix-gap)) / 2);
+  margin: 0;
 }
 
-.playoff-series-sep-fill {
-  visibility: hidden;
-  white-space: nowrap;
-  /* Must match .playoff-series-heading so the line tracks the title width. */
-  font-size: calc(var(--box-scale) * 20px);
+/* Long status lines ("Game 3 · Sat 7:08 PM") end in an ellipsis rather
+   than being cut mid-letter. */
+.scoreboard-card.playoff-series-card .scoreboard-status {
+  display: block;
+  text-overflow: ellipsis;
 }
 
-.playoff-series-teams {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  width: 100%;
-  max-width: 640px;
-  gap: calc(var(--box-scale) * 6px);
-}
-
-.playoff-series-team {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--box-scale) * 6px * var(--playoff-series-scale));
+.scoreboard-card.playoff-series-card .scoreboard-team-abbr {
   min-width: 0;
-}
-
-.playoff-series-team-top {
-  justify-content: flex-end;
-}
-
-.playoff-series-team-bottom {
-  justify-content: flex-start;
-}
-
-.playoff-series-logo {
-  height: calc(var(--box-scale) * 44px * var(--playoff-series-scale));
-  width: calc(var(--box-scale) * 44px * var(--playoff-series-scale));
-  flex: 0 0 auto;
-}
-
-.playoff-series-code {
-  font-size: calc(var(--box-scale) * 28px * var(--playoff-series-scale));
-  flex: 0 0 auto;
-}
-
-.playoff-series-wins {
-  font-size: calc(var(--box-scale) * 36px * var(--playoff-series-scale));
-  font-variant-numeric: tabular-nums;
-  flex: 0 0 auto;
-}
-
-.playoff-series-team .playoff-seed {
-  font-size: calc(var(--box-scale) * 18px * 0.42 * var(--playoff-series-scale));
-}
-
-.playoff-series-dash {
-  color: var(--playoff-dim);
-  font-size: calc(var(--box-scale) * 20px * var(--playoff-series-scale));
-  text-align: center;
-}
-
-.playoff-series-status {
-  font-size: calc(var(--box-scale) * 20px * var(--playoff-series-scale));
-  text-align: center;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
+  white-space: nowrap;
 }
 
-.playoff-status-dim {
-  color: var(--playoff-dim);
-}
-
-.playoff-status-win {
-  color: var(--playoff-win);
-}
-
-.playoff-status-live {
-  color: var(--playoff-live);
-}
-
-.playoff-status-normal {
-  color: var(--playoff-text);
+/* Keep a card whose series hasn't started (no wins yet) as tall as its
+   neighbours. */
+.scoreboard-card.playoff-series-card .scoreboard-team-total {
+  min-height: 1em;
 }
