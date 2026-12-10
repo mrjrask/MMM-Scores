@@ -189,7 +189,7 @@ Notes:
 - Before a league's postseason bracket exists, the screen shows a **projected** bracket built from regular-season standings/seeding (heading reads "Projected Wild Card Series" / "Projected First Round"), so the screen is never blank during the stretch run.
 - Each playoff feed is cached in the helper for 120 seconds, or 30 seconds while any series has a live game, independent of `updateIntervalScores`.
 - If a league has no postseason data at all (offseason with no cached standings yet), the screen shows a centered "No postseason data" message.
-- The playoff screen is 3.5 NFL scoreboard cells wide (595px at the default scale) and scales with `layoutScale` the same way scoreboard cards do. A fixed-length `maxWidth` smaller than that still caps it.
+- The playoff screen is as wide as 3 NFL scoreboard cells side by side, including the gaps between them (534px at the default scale) and scales with `layoutScale` the same way scoreboard cards do. A fixed-length `maxWidth` smaller than that still caps it.
 
 ### NCAA FBS scoreboards
 - `ncaafbs` shows FBS regular-season games for the selected date (the same previous-day-finals-then-schedule behaviour as the other daily leagues), including conference championship games. Cards reuse the NFL layout: quarter/clock status, possession football, records on upcoming games, and the poll/CFP rank (1-25) before a ranked team's abbreviation.

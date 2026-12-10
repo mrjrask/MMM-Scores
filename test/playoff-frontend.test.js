@@ -47,8 +47,8 @@ test('a playoff league produces a bracket and series list with the right slot/ro
 
   const screen = instance._buildPlayoffScreen('mlb_playoffs');
   assert.equal(screen.className, 'playoff-screen playoff-screen-mlb');
-  // 3.5 NFL scoreboard cells wide, capped by a fixed maxWidth and the viewport.
-  const nflCells = 'calc(var(--scoreboard-card-width-base-compact) * 3.5 * var(--box-scale))';
+  // 3 NFL scoreboard cells (plus the 2 gaps between them) wide, capped by a fixed maxWidth and the viewport.
+  const nflCells = 'calc((var(--scoreboard-card-width-base-compact) * 3 + var(--matrix-gap-base) * 2) * var(--box-scale))';
   assert.equal(screen.style.width, 'var(--playoff-width)');
   assert.equal(screen.style._store['--playoff-width'], `min(${nflCells}, 800px, 100vw)`);
 
