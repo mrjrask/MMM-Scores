@@ -158,12 +158,9 @@
   padding: var(--scoreboard-pad-block) var(--scoreboard-pad-inline);
 }
 
+/* Size comes from .scoreboard-team-logo, shared with the game rows. */
 .bye-week-logo {
-  width: 100%;
-  height: var(--bye-row-height);
-  max-width: calc(var(--bye-row-height) * 1.6);
-  object-fit: contain;
-  display: block;
+  justify-self: center;
 }
 
 /*--------------------------------------------------
