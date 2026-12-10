@@ -4,10 +4,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function createModuleDefinition() {
+function createModuleDefinition(timers = {}) {
   let definition;
   const source = fs.readFileSync(path.join(__dirname, '..', 'MMM-Scores.js'), 'utf8');
   const context = {
+    ...timers,
     Module: {
       register(_name, moduleDefinition) {
         definition = moduleDefinition;
@@ -86,4 +87,38 @@ test('schedule pages carry their label in the module header, not an extra body l
 
   instance.config.showTitle = false;
   assert.equal(instance.getHeader(), null);
+});
+
+
+
+test('rotation shortens only loaded empty scoreboards by 40 percent', () => {
+  let delay;
+  const definition = createModuleDefinition({
+    setTimeout(_callback, ms) { delay = ms; return 1; },
+    clearTimeout() {}
+  });
+  const instance = Object.assign(Object.create(definition), {
+    config: { rotateIntervalScores: 20000 },
+    _getLeague: () => 'nba',
+    loadedGames: true,
+    games: [],
+    scheduleGamesByLeague: {}
+  });
+  instance._scheduleRotate();
+  assert.equal(delay, 12000);
+  instance.games = [{}];
+  instance._scheduleRotate();
+  assert.equal(delay, 20000);
+  instance.games = [];
+  instance.scheduleGamesByLeague.nba = [{}];
+  instance._scheduleRotate();
+  assert.equal(delay, 20000);
+  instance.scheduleGamesByLeague = {};
+  instance.loadedGames = false;
+  instance._scheduleRotate();
+  assert.equal(delay, 20000);
+  instance.loadedGames = true;
+  instance._getLeague = () => 'ncaafbs_playoffs';
+  instance._scheduleRotate();
+  assert.equal(delay, 20000);
 });
