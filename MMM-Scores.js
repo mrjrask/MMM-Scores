@@ -1735,7 +1735,8 @@
       grid.style.setProperty("--bye-columns", teams.length > 3 ? Math.ceil(teams.length / 2) : teams.length);
       for (var i = 0; i < teams.length; i++) {
         var logo = document.createElement("img");
-        logo.className = "bye-week-logo";
+        // Same class as the team logos in the game rows, so the size matches.
+        logo.className = "scoreboard-team-logo bye-week-logo";
         this._watchLogo(logo);
         logo.src = this.getLogoUrl(teams[i]);
         logo.alt = teams[i];
