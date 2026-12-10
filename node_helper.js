@@ -1,7 +1,6 @@
 // node_helper.js
 const NodeHelper = require("node_helper");
 const dns        = require("dns");
-const cheerio    = require("cheerio");
 const http       = require("http");
 const https      = require("https");
 const { URL }    = require("url");
