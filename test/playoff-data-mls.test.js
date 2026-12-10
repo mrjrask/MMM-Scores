@@ -152,7 +152,9 @@ test('fetchMlsPlayoffs builds Round One series from seeds and match results', as
   const { data, urls } = await fetchFixture(fullPlayoffs());
   assert.deepEqual(urls, [
     'https://site.api.espn.com/apis/v2/sports/soccer/usa.1/standings?season=2026',
-    'https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20261001-20261231&limit=500'
+    'https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=202610&limit=500',
+    'https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=202611&limit=500',
+    'https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=202612&limit=500'
   ]);
 
   const east = data.wildcard.find((s) => s.conference === 'east');
@@ -280,4 +282,52 @@ test('MLS view: the Wild Card stays current while the other conference\'s match 
   assert.equal(view.currentRound, 0);
   assert.equal(view.heading, 'Wild Card');
   assert.deepEqual(view.seriesList.map((slot) => slot.teams.join('-')), ['RSL-COL', 'CHI-MIA']);
+});
+
+// Regression test against real ESPN data (2026 season, captured Dec 10, 2026,
+// after the Conference Semifinals). ESPN rejects date ranges on this
+// scoreboard, so a range URL here returns 400 exactly like the live API.
+test('real ESPN 2026 data: monthly fetches rebuild the actual bracket', async () => {
+  const fixture = require('./fixtures/espn-mls-2026-playoffs.json');
+  const data = await Mls.fetchMlsPlayoffs({
+    now: new Date('2026-12-10T12:00:00Z'),
+    async fetchJson(url) {
+      if (/standings/.test(url)) return fixture.standings;
+      const month = /dates=2026(\d\d)(?:&|$)/.exec(url);
+      if (!month) {
+        const err = new Error('Failed to get events endpoint.');
+        err.status = 400;
+        throw err;
+      }
+      return fixture.months[month[1]];
+    }
+  });
+
+  const find = (round, conference, position) =>
+    data.series.find((s) => s.round === round && s.conference === conference && s.position === position);
+
+  assert.deepEqual(data.wildcard.map((s) => [s.teams.join('-'), s.winner]), [['SEA-RSL', 'RSL'], ['ORL-CIN', 'CIN']]);
+  assert.deepEqual(data.wildcard[0].pk, { SEA: 2, RSL: 4 });
+
+  assert.deepEqual(find(1, 'east', 0).teams, ['NSH', 'CIN']);
+  assert.equal(find(1, 'east', 0).winner, 'CIN');
+  assert.deepEqual(find(1, 'east', 2).wins, { NE: 2, PHI: 1 });
+  assert.deepEqual(find(1, 'west', 0).teams, ['VAN', 'RSL']);
+  assert.equal(find(1, 'west', 3).winner, 'DAL');
+
+  assert.equal(find(2, 'east', 0).winner, 'CLT');
+  assert.equal(find(2, 'west', 1).winner, 'STL');
+
+  const eastFinal = find(3, 'east', 0);
+  assert.deepEqual(eastFinal.teams, ['CLT', 'NE']);
+  assert.equal(eastFinal.winner, null);
+  assert.equal(eastFinal.next_start, '2026-12-12T23:30Z');
+
+  // No regular-season meeting leaks into the playoffs.
+  assert.equal(data.series.filter((s) => s.round === 1).every((s) => s.winner), true);
+
+  const view = Lib.buildPlayoffView('mls', data);
+  assert.equal(view.currentRound, 3);
+  assert.equal(view.heading, 'Conference Final');
+  assert.deepEqual(view.seriesList.map((slot) => slot.teams.join('-')), ['VAN-STL', 'CLT-NE']);
 });
