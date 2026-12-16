@@ -193,7 +193,7 @@ test('hosted logo file aliases', () => {
   assert.equal(oly.getLogoUrl('HAI'), 'MMM-Scores/logo/oly/HTI.png?v=2');
 });
 
-test('college live card shows rank, record-free live status, feed crest and possession', () => {
+test('college live card shows rank, record-free live status, shared crest and possession', () => {
   const inst = createFrontend();
   const game = cfbEvent('live', '2026-12-05T18:00:00Z', 'in',
     competitor('away', 'MICH', 14, { curatedRank: { current: 3 } }),
@@ -216,6 +216,11 @@ test('college live card shows rank, record-free live status, feed crest and poss
   assert.deepEqual(ranks, ['3'], 'only a ranked team shows a rank');
 
   const logos = dom.findAll(card, (n) => /scoreboard-team-logo/.test(n.className || ''));
+  assert.equal(logos[0].src, 'MMM-Scores/logo/ncaa/MICH.png?v=2');
+  const bowl = createFrontend('ncaafbs_bowls').createGameBox(game);
+  const bowlLogo = dom.findAll(bowl, (n) => n.className === 'scoreboard-team-logo')[0];
+  assert.equal(bowlLogo.src, logos[0].src);
+  logos[0].onerror();
   assert.equal(logos[0].src, 'https://a.espncdn.com/i/teamlogos/ncaa/500/MICH.png');
 });
 
@@ -238,7 +243,7 @@ test('empty college boards drop out of the rotation once loaded', () => {
   assert.deepEqual(Array.from(inst._leagueRotation), ['mlb', 'ncaafbs', 'ncaafbs_bowls'], 'a failed feed is not treated as empty');
 });
 
-test('college playoff screen draws the 12-team bracket with feed logos', () => {
+test('college playoff screen draws the 12-team bracket with shared logos and feed fallback', () => {
   const inst = createFrontend('ncaafbs_playoffs');
   inst.currentExtras = {
     playoffs: {
@@ -253,9 +258,19 @@ test('college playoff screen draws the 12-team bracket with feed logos', () => {
   assert.equal(screen.className, 'playoff-screen playoff-screen-ncaafbs');
   const labels = dom.findAll(screen, (n) => n.className === 'playoff-col-label').map((n) => n.innerText);
   assert.deepEqual(labels, ['R1', 'QF', 'SF', 'Final', 'SF', 'QF', 'R1']);
-  const logos = dom.findAll(screen, (n) => /^playoff-slot-logo/.test(n.className || '')).map((n) => n.src);
-  assert.ok(logos.includes('https://logos.test/ORE.png'), 'feed crest used when present');
-  assert.ok(logos.includes('MMM-Scores/logo/ncaa/IND.png?v=2'), 'hosted logo otherwise');
+  const logos = dom.findAll(screen, (n) => /^playoff-slot-logo/.test(n.className || ''));
+  const oregon = logos.find((img) => img.src === 'MMM-Scores/logo/ncaa/ORE.png?v=2');
+  assert.ok(oregon);
+  const cardLogo = dom.findAll(screen, (n) => n.className === 'scoreboard-team-logo' && n.alt === 'ORE')[0];
+  assert.equal(cardLogo.src, oregon.src);
+  cardLogo.onerror();
+  assert.equal(cardLogo.src, 'https://logos.test/ORE.png');
+  oregon.onerror();
+  assert.equal(oregon.src, 'https://logos.test/ORE.png');
+  oregon.onerror();
+  assert.ok(oregon.classList.contains('logo-missing'));
+  assert.ok(logos.some((img) => img.src === 'MMM-Scores/logo/ncaa/IU.png?v=2'));
+  assert.ok(logos.some((img) => img.src === 'MMM-Scores/logo/ncaa/TA%26M.png?v=2'));
   const heading = dom.findAll(screen, (n) => n.className === 'playoff-series-heading')[0].innerText;
   assert.equal(heading, 'First Round');
 });
