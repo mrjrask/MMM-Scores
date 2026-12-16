@@ -121,6 +121,7 @@
   // Abbreviations whose file in the shared logo repository has a different name.
   var LOGO_FILE_ALIASES = {
     mlb: { WAS: "WSH" },
+    ncaa: { IND: "IU", BAMA: "ALA", TAMU: "TA&M", OLE: "MISS", BOISE: "BOIS" },
     nba: { BKN: "BRK", WAS: "WSH" },
     oly: { ALG: "DZA", HAI: "HTI" }
   };
@@ -1848,27 +1849,15 @@
 
         var logo = document.createElement("img");
         logo.className = "scoreboard-team-logo";
-        this._watchLogo(logo);
-        if (rowData.logoUrl) {
-          logo.src = rowData.logoUrl;
-        } else if (logoAbbr) {
-          logo.src = this.getLogoUrl(logoAbbr);
+        logo.alt = abbr;
+        var primary = rowData.logoUrl || (logoAbbr && this.getLogoUrl(logoAbbr));
+        if (primary || rowData.fallbackLogoUrl) {
+          logo.onerror = function () { this.classList.add("logo-missing"); };
+          this._watchLogo(logo, primary && rowData.fallbackLogoUrl);
+          logo.src = primary || rowData.fallbackLogoUrl;
         } else {
           logo.classList.add("logo-missing");
         }
-        logo.alt = abbr;
-        logo.onerror = (function (imgEl, fallbackUrl) {
-          var fallbackTried = false;
-          return function () {
-            // A feed crest that fails to load falls back to the hosted logo.
-            if (fallbackUrl && !fallbackTried) {
-              fallbackTried = true;
-              imgEl.src = fallbackUrl;
-              return;
-            }
-            imgEl.classList.add("logo-missing");
-          };
-        })(logo, (rowData.logoUrl && logoAbbr) ? this.getLogoUrl(logoAbbr) : null);
         team.appendChild(logo);
 
         if (rowData.rank != null) {
@@ -2649,8 +2638,7 @@
           type: (idx === 0) ? "away" : "home",
           abbr: abbr,
           logoAbbr: abbr,
-          // No college logos are bundled, so use the crest URL from the feed.
-          logoUrl: isCollege ? this._espnTeamLogoUrl(team) : null,
+          fallbackLogoUrl: isCollege ? this._espnTeamLogoUrl(team) : null,
           rank: isCollege ? this._collegeRank(entry) : null,
           highlight: highlight,
           isLoser: isLoser,
@@ -3177,7 +3165,21 @@
     // problem is reported once per URL to the node helper, which writes it to
     // the MagicMirror log (pm2 logs). A failed image is re-requested so the
     // report carries the HTTP status and content type the browser received.
-    _watchLogo: function (img) {
+    _watchLogo: function (img, fallbackUrl) {
+      // A missing college crest is common. Use the feed instead of scheduling
+      // a hosted retry that would overwrite the fallback or cache it as primary.
+      if (fallbackUrl) {
+        img.onerror = function () {
+          if (fallbackUrl) {
+            img.src = fallbackUrl;
+            fallbackUrl = null;
+          } else {
+            img.classList.add("logo-missing");
+            img.style.visibility = "hidden";
+          }
+        };
+        return;
+      }
       if (!img || typeof img.addEventListener !== "function") return;
       var self = this;
       img.addEventListener("error", function () {
@@ -3286,13 +3288,13 @@
       return MLS_LOGO_FILE_ALIASES[mlsAbbr] || mlsAbbr;
     },
 
-    _playoffLogoUrl: function (sport, code, bracket) {
+    _playoffFallbackLogoUrl: function (sport, code, bracket) {
+      return sport === "ncaafbs" && code && bracket && bracket.logos && bracket.logos[code];
+    },
+
+    _playoffLogoUrl: function (sport, code) {
       if (!code) return null;
-      if (sport === "ncaafbs") {
-        // College crests come from the feed; the shared "ncaa" logo folder is the fallback.
-        var logos = (bracket && bracket.logos) || {};
-        return logos[code] || this._logoUrl("ncaa", String(code).toUpperCase());
-      }
+      if (sport === "ncaafbs") return this._logoUrl("ncaa", String(code).toUpperCase());
       if (sport === "mls") return this._logoUrl("mls", this._mlsLogoFile(code));
       var folder = (sport === "nhl" || sport === "nba") ? sport : "mlb";
       return this._logoUrl(folder, String(code).toUpperCase());
@@ -3480,11 +3482,11 @@
         row.appendChild(seedEl);
       }
 
-      var logoUrl = this._playoffLogoUrl(sport, code, bracket);
+      var logoUrl = this._playoffLogoUrl(sport, code);
       if (logoUrl) {
         var img = document.createElement("img");
         img.className = "playoff-slot-logo";
-        this._watchLogo(img);
+        this._watchLogo(img, this._playoffFallbackLogoUrl(sport, code, bracket));
         img.src = logoUrl;
         if (dimmed) img.classList.add("playoff-dim-logo");
         row.appendChild(img);
@@ -3523,8 +3525,8 @@
       if (logoCode) {
         var img = document.createElement("img");
         img.className = "playoff-marker-logo";
-        this._watchLogo(img);
-        img.src = this._playoffLogoUrl(sport, logoCode, bracket);
+        this._watchLogo(img, this._playoffFallbackLogoUrl(sport, logoCode, bracket));
+        img.src = this._playoffLogoUrl(sport, logoCode);
         marker.appendChild(img);
       } else if (labelText) {
         var span = document.createElement("div");
@@ -3655,7 +3657,8 @@
         rows.push({
           type: i === 0 ? "away" : "home",
           abbr: code || "TBD",
-          logoUrl: code ? this._playoffLogoUrl(sport, code, bracket) : null,
+          logoUrl: code ? this._playoffLogoUrl(sport, code) : null,
+          fallbackLogoUrl: this._playoffFallbackLogoUrl(sport, code, bracket),
           noAbbrLogo: true,
           rank: this._playoffSeedLabel(bracket, code),
           isLoser: decided && !!code && slot.winner !== code,

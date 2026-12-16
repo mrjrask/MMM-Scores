@@ -169,7 +169,7 @@ Five additional screens show a full postseason bracket instead of a day's scoreb
 1. A seven-column bracket (`WC · DS · LCS · WS · LCS · DS · WC` for MLB; `R1 · R2 · CF · SCF/Finals · CF · R2 · R1` for NHL/NBA; `R1 · SF · CF · Cup · CF · SF · R1` for MLS; `R1 · QF · SF · Final · SF · QF · R1` for the College Football Playoff), with the AL/West on the left and the NL/East on the right (the College Football Playoff is split by seed: 1/4/5/12/8/9 on the left, 2/3/6/7/10/11 on the right). Decided series dim the loser, live series turn both scores yellow, and undecided future rounds show the matchup already known from seeding with no scores ("TBD" when a team isn't known yet).
 2. A single-column list of every series in the **current round** (the earliest round with an unfinished series, or the last round once everything is decided), each with a status line ("Game 2 · Tonight 7 PM", "Royals win 2-0", "Series tied 1-1", etc).
 3. For MLS, single-match rounds (Conference Semifinals, Conference Final, MLS Cup) show the match score in the bracket, with "(4-3 PK)" added to the status line after a shootout, while Round One shows best-of-3 match wins. The one-match Wild Card (8 v 9) has no bracket column: it is listed as the current round until both conferences finish it, and its winner then fills the 1 seed's Round One slot.
-4. For the College Football Playoff every round is one game, so the bracket shows scores, live games read "LIVE · 4:12 - 3rd", and the 1-4 seeds sit on a bye until the Quarterfinals. Teams show their seed and use the crest from ESPN's feed. Before the field is set the bracket is projected from the committee's top 12.
+4. For the College Football Playoff every round is one game, so the bracket shows scores, live games read "LIVE · 4:12 - 3rd", and the 1-4 seeds sit on a bye until the Quarterfinals. Teams show their seed and use the shared `ncaa` logos with ESPN crests as a fallback. Before the field is set the bracket is projected from the committee's top 12.
 5. On very narrow displays (under 200px wide) the bracket is dropped automatically and only the series list shows.
 
 Add one or more to your rotation like any other league:
@@ -195,7 +195,7 @@ Notes:
 - `ncaafbs` shows FBS regular-season games for the selected date (the same previous-day-finals-then-schedule behaviour as the other daily leagues), including conference championship games. Cards reuse the NFL layout: quarter/clock status, possession football, records on upcoming games, and the poll/CFP rank (1-25) before a ranked team's abbreviation.
 - `ncaafbs_bowls` shows bowl and College Football Playoff games from the same feed, so no game appears on both boards. It is not part of `"all"`; add it to your rotation for December and January.
 - Both boards drop out of the rotation while they have nothing to show (for example `ncaafbs` on an off-season Tuesday), so adding `ncaafbs` to `"all"` doesn't leave an empty page in the summer. If one of them is the only league configured it stays on screen.
-- Team logos come from ESPN's feed; the module falls back to the shared `ncaa` logo folder. Favorites use ESPN abbreviations: `highlightedTeams_ncaafbs: ["MICH", "OSU"]`.
+- Regular season and bowl games use the shared `ncaa` logo folder first. If a logo fails to load, the module tries the crest from ESPN’s feed. Favorites use ESPN abbreviations: `highlightedTeams_ncaafbs: ["MICH", "OSU"]`.
 
 ---
 
