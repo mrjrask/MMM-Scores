@@ -195,6 +195,7 @@ Notes:
 - `ncaafbs` shows FBS regular-season games for the selected date (the same previous-day-finals-then-schedule behaviour as the other daily leagues), including conference championship games. Cards reuse the NFL layout: quarter/clock status, possession football, records on upcoming games, and the poll/CFP rank (1-25) before a ranked team's abbreviation.
 - `ncaafbs_bowls` shows bowl and College Football Playoff games from the same feed, so no game appears on both boards. It is not part of `"all"`; add it to your rotation for December and January.
 - Bowl cards show the bowl or playoff game name supplied by ESPN above the game status. Both college scoreboards use wider cards to fit rankings, team abbreviations and scores, with pregame records on a separate line.
+- College boards reduce the number of columns when needed to fit `maxWidth` at the configured `layoutScale`; remaining games continue on later pages.
 - Both boards drop out of the rotation while they have nothing to show (for example `ncaafbs` on an off-season Tuesday), so adding `ncaafbs` to `"all"` doesn't leave an empty page in the summer. If one of them is the only league configured it stays on screen.
 - Regular season and bowl games use the shared `ncaa` logo folder first. If a logo fails to load, the module tries the crest from ESPN’s feed. Favorites use ESPN abbreviations: `highlightedTeams_ncaafbs: ["MICH", "OSU"]`.
 

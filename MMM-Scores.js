@@ -856,6 +856,18 @@
         if (perColumn < minimums.rows) perColumn = minimums.rows;
       }
 
+      // College cards are wider than the compact pro cards. Keep the grid
+      // inside the module's cap rather than clipping the rightmost scores.
+      if (this._isCollegeFootballLeague(league)) {
+        var collegeCap = this._parsePixelValue(this.config.maxWidth);
+        var collegeScale = this._resolveLayoutScale();
+        if (collegeCap != null) {
+          var collegeColumns = Math.max(1, Math.floor((collegeCap + MATRIX_GAP_BASE * collegeScale)
+            / ((SCOREBOARD_CARD_WIDTH_BASE + MATRIX_GAP_BASE) * collegeScale)));
+          columns = Math.min(columns, collegeColumns);
+        }
+      }
+
       var minColumns = minimums ? minimums.columns : 1;
       var minRows = minimums ? minimums.rows : 1;
 
@@ -948,7 +960,7 @@
       if (!(typeof scale === "number" && isFinite(scale) && scale > 0)) scale = 1;
 
       var league = this._getLeague();
-      var baseWidth = EXTENDED_LAYOUT_LEAGUES[league]
+      var baseWidth = EXTENDED_LAYOUT_LEAGUES[league] && !this._isCollegeFootballLeague(league)
         ? SCOREBOARD_CARD_WIDTH_BASE_COMPACT
         : SCOREBOARD_CARD_WIDTH_BASE;
 

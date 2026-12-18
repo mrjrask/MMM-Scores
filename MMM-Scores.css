@@ -650,6 +650,24 @@
   --scoreboard-card-width-base: 320px;
 }
 
+.games-matrix.league-ncaafbs,
+.games-matrix.league-ncaafbs_bowls {
+  width: 100%;
+  grid-template-columns: repeat(var(--games-matrix-columns, 1), minmax(0, 1fr));
+}
+
+.games-matrix.league-ncaafbs > .games-matrix-cell,
+.games-matrix.league-ncaafbs_bowls > .games-matrix-cell {
+  width: 100%;
+}
+
+.scoreboard-card.league-ncaafbs .scoreboard-header,
+.scoreboard-card.league-ncaafbs .scoreboard-row,
+.scoreboard-card.league-ncaafbs_bowls .scoreboard-header,
+.scoreboard-card.league-ncaafbs_bowls .scoreboard-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .scoreboard-card.league-ncaafbs .scoreboard-team,
 .scoreboard-card.league-ncaafbs_bowls .scoreboard-team {
   min-width: 0;
