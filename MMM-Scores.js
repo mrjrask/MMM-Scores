@@ -1788,6 +1788,13 @@
       var live = !!(config && config.live);
       var showVals = (config && typeof config.showValues !== "undefined") ? !!config.showValues : true;
 
+      if (config && config.eventTitle) {
+        var eventTitle = document.createElement("div");
+        eventTitle.className = "scoreboard-event-title";
+        eventTitle.textContent = config.eventTitle;
+        card.appendChild(eventTitle);
+      }
+
       var header = document.createElement("div");
       header.className = "scoreboard-header";
 
@@ -2657,10 +2664,21 @@
         live: isLive,
         showValues: showVals,
         statusText: statusText,
+        eventTitle: league === "ncaafbs_bowls" ? this._collegeGameName(game) : "",
         metricLabels: [],
         rows: rows,
         cardClasses: cardClasses
       });
+    },
+
+    _collegeGameName: function (game) {
+      var competition = game && game.competitions && game.competitions[0];
+      var notes = [].concat((competition && competition.notes) || [], (game && game.notes) || []);
+      for (var i = 0; i < notes.length; i++) {
+        var text = notes[i] && (notes[i].headline || notes[i].text);
+        if (typeof text === "string" && text.trim()) return text.trim();
+      }
+      return "";
     },
 
     _createNbaGameCard: function (game) {
