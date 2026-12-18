@@ -173,6 +173,46 @@ test('college headers, highlights and logo URLs', () => {
   assert.equal(playoffs.getHeader(), 'College Football Playoff');
 });
 
+test('college layout budgets the full card width and fits columns within maxWidth', () => {
+  for (const league of ['ncaafbs', 'ncaafbs_bowls']) {
+    for (const [maxWidth, scale, requested, columns, width] of [
+      ['800px', 1, 4, 2, 652],
+      ['320px', 1, 4, 1, 320],
+      ['800px', 1.4, 4, 1, 448],
+      ['800px', 0.6, 4, 4, 789.6],
+      ['800px', 1, 1, 1, 320],
+      ['280px', 1, 4, 1, 280]
+    ]) {
+      const inst = createFrontend(league);
+      Object.assign(inst.config, { maxWidth, layoutScale: scale, scoreboardColumns: requested });
+      inst._syncScoreboardLayout();
+      assert.equal(inst._scoreboardColumns, columns, `${league}: ${maxWidth}, scale ${scale}`);
+      assert.ok(Math.abs(inst._estimateContentWidth() - width) < 0.01);
+    }
+  }
+  const nfl = createFrontend('nfl');
+  nfl._syncScoreboardLayout();
+  assert.equal(nfl._scoreboardColumns, 4);
+  assert.equal(nfl._estimateContentWidth(), 716);
+});
+
+test('bowl game grid and module header receive the complete width budget', () => {
+  const inst = createFrontend('ncaafbs_bowls');
+  let headerWidth;
+  Object.assign(inst, {
+    games: [cfbEvent('bowl', null, 'post', competitor('away', 'CONN', 21), competitor('home', 'FAU', 14))],
+    currentScreen: 0,
+    _scoreboardPageCount: 1,
+    _setModuleContentWidth(width) { headerWidth = width; },
+    _shouldUseRightPlacement() { return true; }
+  });
+  const layout = inst._buildGames();
+  assert.equal(headerWidth, '652px');
+  assert.equal(layout.style.maxWidth, '652px');
+  const matrix = dom.findAll(layout, (n) => /\bgames-matrix\b/.test(n.className))[0];
+  assert.equal(matrix.style._store['--games-matrix-columns'], 2);
+});
+
 test('hosted logo file aliases', () => {
   const nba = createFrontend('nba');
   assert.equal(nba.getLogoUrl('BKN'), 'MMM-Scores/logo/nba/BRK.png?v=2');
