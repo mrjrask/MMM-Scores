@@ -642,6 +642,38 @@
   justify-self: start;
 }
 
+/* College ranks, longer abbreviations and records need more room than NFL. */
+.games-matrix.league-ncaafbs,
+.games-matrix.league-ncaafbs_bowls,
+.scoreboard-card.league-ncaafbs,
+.scoreboard-card.league-ncaafbs_bowls {
+  --scoreboard-card-width-base: 320px;
+}
+
+.scoreboard-card.league-ncaafbs .scoreboard-team,
+.scoreboard-card.league-ncaafbs_bowls .scoreboard-team {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.scoreboard-card.league-ncaafbs .scoreboard-team-record,
+.scoreboard-card.league-ncaafbs_bowls .scoreboard-team-record {
+  order: 1;
+  flex-basis: 100%;
+  margin-left: 0;
+}
+
+.scoreboard-card .scoreboard-event-title {
+  padding: var(--scoreboard-pad-block) var(--scoreboard-pad-inline);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-primary, 'Roboto Condensed'), Arial, sans-serif;
+  font-size: var(--scoreboard-status-font);
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
 .font-times-square .scoreboard-card .scoreboard-status,
 .font-times-square .scoreboard-card .scoreboard-label,
 .font-times-square .scoreboard-card .scoreboard-team-abbr,

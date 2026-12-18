@@ -243,6 +243,43 @@ test('empty college boards drop out of the rotation once loaded', () => {
   assert.deepEqual(Array.from(inst._leagueRotation), ['mlb', 'ncaafbs', 'ncaafbs_bowls'], 'a failed feed is not treated as empty');
 });
 
+test('bowl cards keep the game name separate from pregame, live and final status', () => {
+  for (const state of ['pre', 'in', 'post']) {
+    const inst = createFrontend('ncaafbs_bowls');
+    inst._formatNflStartTime = () => 'Sat 6:00 PM';
+    const game = cfbEvent('bowl', '2026-12-19T00:00:00Z', state,
+      competitor('away', 'JAXST', 14, { curatedRank: { current: 12 } }),
+      competitor('home', 'OSU', 21),
+      { seasonType: 3, headline: 'Goodyear Cotton Bowl Classic - College Football Playoff Quarterfinal' });
+    game.competitions[0].status.period = 3;
+    game.competitions[0].status.displayClock = '4:12';
+    const card = inst.createGameBox(game);
+    const titles = dom.findAll(card, (n) => n.className === 'scoreboard-event-title');
+    assert.equal(titles.length, 1);
+    assert.equal(titles[0].textContent, game.competitions[0].notes[0].headline);
+    assert.equal(card.children[0], titles[0]);
+    const status = dom.findAll(card, (n) => /\bscoreboard-status\b/.test(n.className))[0];
+    assert.match(status.textContent, state === 'pre' ? /Sat 6:00/ : state === 'in' ? /Q3 4:12/ : /Final/);
+    const totals = dom.findAll(card, (n) => /\bscoreboard-team-total\b/.test(n.className));
+    assert.deepEqual(totals.map((n) => n.textContent), state === 'pre' ? ['', ''] : ['14', '21']);
+  }
+});
+
+test('bowl names fall back to event notes and render feed text literally', () => {
+  const inst = createFrontend('ncaafbs_bowls');
+  const game = cfbEvent('bowl', null, 'post', competitor('away', 'AAA', 7), competitor('home', 'BBB', 10));
+  game.competitions[0].notes = [];
+  game.notes = [{ text: '  Bowl <Classic> & Championship  ' }];
+  const card = inst.createGameBox(game);
+  const title = dom.findAll(card, (n) => n.className === 'scoreboard-event-title')[0];
+  assert.equal(title.textContent, 'Bowl <Classic> & Championship');
+  assert.equal(title.children.length, 0);
+  delete game.notes;
+  assert.equal(dom.findAll(inst.createGameBox(game), (n) => n.className === 'scoreboard-event-title').length, 0);
+  game.notes = [{ headline: 'Iron Bowl' }];
+  assert.equal(dom.findAll(createFrontend().createGameBox(game), (n) => n.className === 'scoreboard-event-title').length, 0);
+});
+
 test('college playoff screen draws the 12-team bracket with shared logos and feed fallback', () => {
   const inst = createFrontend('ncaafbs_playoffs');
   inst.currentExtras = {
