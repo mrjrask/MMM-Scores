@@ -3472,12 +3472,12 @@
       box.style.top = "calc(var(--row-h) * " + topUnits + ")";
       box.style.height = "calc(var(--row-h) * 2)";
 
-      var hasSeries = !!slot.series;
+      var showScores = sport !== "ncaafbs" && !!slot.series;
       var decided = !!slot.winner;
-      var live = hasSeries && !!slot.series.live;
+      var live = showScores && !!slot.series.live;
 
       box.appendChild(this._buildPlayoffSlotRow(
-        bracket, sport, slot.teams[0], hasSeries ? slot.wins[0] : null, decided && slot.winner !== slot.teams[0], live
+        bracket, sport, slot.teams[0], showScores ? slot.wins[0] : null, decided && slot.winner !== slot.teams[0], live
       ));
 
       var divider = document.createElement("div");
@@ -3485,7 +3485,7 @@
       box.appendChild(divider);
 
       box.appendChild(this._buildPlayoffSlotRow(
-        bracket, sport, slot.teams[1], hasSeries ? slot.wins[1] : null, decided && slot.winner !== slot.teams[1], live
+        bracket, sport, slot.teams[1], showScores ? slot.wins[1] : null, decided && slot.winner !== slot.teams[1], live
       ));
 
       return box;
